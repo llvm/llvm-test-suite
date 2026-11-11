@@ -1,37 +1,11 @@
-#include <iostream>
-#include <memory>
-#include <random>
-
-#include "benchmark/benchmark.h"
-
 #define ITERATIONS 100000
 
-template <typename T>
-using CSAFunc = T (*)(T *, T *, T *, T);
-
-#define INIT_BLOCK
-#define EXIT_BLOCK
-
-#define _Args(...) __VA_ARGS__
-#define _STRIP_PARENS(X) X
-#define STRIP_PARENS(X) _STRIP_PARENS(_Args X)
+#include "./LoopBenchHelper.h"
 
 #define DEF_CSA_LOOP(name, init, loop, result)                                 \
-  template <typename T>                                                        \
-  __attribute__((noinline)) static T run_##name##_autovec(T *A, T *B, T *C,    \
-                                                          T Threshold) {       \
-    STRIP_PARENS(init);                                                        \
-    STRIP_PARENS(loop);                                                        \
-    result;                                                                    \
-  }                                                                            \
-  template <typename T>                                                        \
-  __attribute__((noinline)) static T run_##name##_novec(T *A, T *B, T *C,      \
-                                                        T Threshold) {         \
-    STRIP_PARENS(init);                                                        \
-    _Pragma("clang loop vectorize(disable) interleave(disable)")               \
-        STRIP_PARENS(loop);                                                    \
-    result;                                                                    \
-  }
+  DEF_LOOP_BENCH(name, /*paramTys=*/(T *, T *, T *, T),                        \
+                 /*args=*/(T * A, T * B, T * C, T Threshold), init, loop,      \
+                 result)
 
 #define DEF_SINGLE_CSA_LOOP(name, loop)                                        \
   DEF_CSA_LOOP(name,                                                           \
@@ -116,93 +90,16 @@ DEF_CSA_LOOP(
     }),
     EXIT_BLOCK({ return ResultA ^ ResultB ^ ResultC; }));
 
-// Initialize arrays A, B, and C with random numbers
-template <typename T> static void init_data(T *A, T* B, T *C) {
-  std::uniform_int_distribution<T> dist(0, 100);
-  std::mt19937 rng(12345);
-  for (unsigned i = 0; i < ITERATIONS; i++) {
-    A[i] = dist(rng);
-    B[i] = dist(rng);
-    C[i] = dist(rng);
-  }
-}
-
-// Benchmark auto-vectorized version.
-template <typename T>
-static void __attribute__((always_inline))
-benchmark_csa_autovec(benchmark::State &state, CSAFunc<T> VecFn,
-                      CSAFunc<T> NoVecFn, T Threshold) {
-  std::unique_ptr<T[]> A(new T[ITERATIONS]);
-  std::unique_ptr<T[]> B(new T[ITERATIONS]);
-  std::unique_ptr<T[]> C(new T[ITERATIONS]);
-  init_data(&A[0], &B[0], &C[0]);
-
-#ifdef BENCH_AND_VERIFY
-  // Verify the vectorized and un-vectorized versions produce the same results.
-  {
-    T VecRes = VecFn(&A[0], &B[0], &C[0], Threshold);
-    T NoVecRes = NoVecFn(&A[0], &B[0], &C[0], Threshold);
-    // We're only interested in whether the conditional assignment results
-    // were the same.
-    if (VecRes != NoVecRes) {
-      std::cerr << "ERROR: autovec result different to scalar result; "
-                << VecRes << " != " << NoVecRes << "\n";
-      exit(1);
-    }
-  }
-#endif
-
-  for (auto _ : state) {
-    T Res = VecFn(&A[0], &B[0], &C[0], Threshold);
-    benchmark::DoNotOptimize(A);
-    benchmark::DoNotOptimize(B);
-    benchmark::DoNotOptimize(C);
-    benchmark::DoNotOptimize(Res);
-    benchmark::ClobberMemory();
-  }
-}
-
-// Benchmark version with vectorization disabled.
-template <typename T>
-static void __attribute__((always_inline))
-benchmark_csa_novec(benchmark::State &state, CSAFunc<T> NoVecFn, T Threshold) {
-  std::unique_ptr<T[]> A(new T[ITERATIONS]);
-  std::unique_ptr<T[]> B(new T[ITERATIONS]);
-  std::unique_ptr<T[]> C(new T[ITERATIONS]);
-  init_data(&A[0], &B[0], &C[0]);
-
-  for (auto _ : state) {
-    T Res = NoVecFn(&A[0], &B[0], &C[0], Threshold);
-    benchmark::DoNotOptimize(A);
-    benchmark::DoNotOptimize(B);
-    benchmark::DoNotOptimize(C);
-    benchmark::DoNotOptimize(Res);
-    benchmark::ClobberMemory();
-  }
-}
-
-#define BENCHMARK_CASE(name, ty, threshold)                                    \
-  void BENCHMARK_##name##_autovec_##ty##_(benchmark::State &state) {           \
-    benchmark_csa_autovec<ty>(state, run_##name##_autovec, run_##name##_novec, \
-                              threshold);                                      \
-  }                                                                            \
-  BENCHMARK(BENCHMARK_##name##_autovec_##ty##_)->Unit(benchmark::kNanosecond); \
-                                                                               \
-  void BENCHMARK_##name##_novec_##ty##_(benchmark::State &state) {             \
-    benchmark_csa_novec<ty>(state, run_##name##_novec, threshold);             \
-  }                                                                            \
-  BENCHMARK(BENCHMARK_##name##_novec_##ty##_)->Unit(benchmark::kNanosecond);
-
 // Add benchmarks with and without auto-vectorization
-#define ADD_BENCHMARK(ty, threshold)                                           \
-  BENCHMARK_CASE(single_csa_only, ty, threshold)                               \
-  BENCHMARK_CASE(multi_csa_only, ty, threshold)                                \
-  BENCHMARK_CASE(csa_with_in_loop_arith, ty, threshold)                        \
-  BENCHMARK_CASE(single_csa_cond_load, ty, threshold)                          \
-  BENCHMARK_CASE(single_csa_nested_cond_load, ty, threshold)                   \
-  BENCHMARK_CASE(csa_with_cond_arith, ty, threshold)                           \
-  BENCHMARK_CASE(multi_csa_with_cond_arith, ty, threshold)
+#define ADD_BENCHMARK(ty)                                                      \
+  BENCHMARK_CASE(single_csa_only, ty)                                          \
+  BENCHMARK_CASE(multi_csa_only, ty)                                           \
+  BENCHMARK_CASE(csa_with_in_loop_arith, ty)                                   \
+  BENCHMARK_CASE(single_csa_cond_load, ty)                                     \
+  BENCHMARK_CASE(single_csa_nested_cond_load, ty)                              \
+  BENCHMARK_CASE(csa_with_cond_arith, ty)                                      \
+  BENCHMARK_CASE(multi_csa_with_cond_arith, ty)
 
-ADD_BENCHMARK(int32_t, 75)
-ADD_BENCHMARK(uint8_t, 90)
-ADD_BENCHMARK(int64_t, 60)
+ADD_BENCHMARK(int32_t);
+ADD_BENCHMARK(uint8_t);
+ADD_BENCHMARK(int64_t);
