@@ -738,6 +738,8 @@ declare_catch_test_dir(unit device_memory
 
 Excluded test cases are passed to each executable in the directory as `exclude:<name>` and `exclude:<name> - *` test specs, and the summary reports them as `Excluded`, counting each template instance. If every test case in a file would be excluded, leave the file out of `SOURCES` instead: a run that selects no tests fails.
 
+Some upstream directories mix compiler and runtime tests. For those, copy only the compiler test files and list the files left out, with a comment explaining it in `HipCatchTestLists.cmake`.
+
 ## Performance Considerations
 
 - **Build Time**: Each `.cc` file is compiled into a separate executable, which can increase build time. Use specific categories or subdirectories to reduce build scope.
