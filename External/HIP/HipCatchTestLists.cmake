@@ -90,3 +90,32 @@ declare_catch_test_dir(unit launchBounds
   LINK_LIBS
     hiprtc
 )
+
+# Kernel language features and ABI. Only the compiler files are vendored; the
+# runtime launch API tests (hipConfigureCall, hipSetupArgument,
+# hipExtDynDataPrefetch, hipExtLaunchKernelGGLBasic, hipGridLaunch,
+# hipLaunchKernelEx) and the gfx1250/gfx1251-only hipKernelStackSize stay
+# upstream. The two test cases upstream disables for amd_linux are in those
+# files, so nothing is excluded here.
+# Upstream also builds hipLaunchParmFunctor.cc with -DKERNEL_ARG_PREFETCH
+# -mllvm -amdgpu-kernarg-preload-count=16 for a kernel-argument preload test;
+# that variant needs per-file compile options, which the lists don't support yet.
+declare_catch_test_dir(unit kernel
+  SOURCES
+    hipAutoThreadIdx.cc
+    hipBlockDim3DValidation.cc
+    hipDynamicShared.cc
+    hipDynamicShared2.cc
+    hipEmptyKernel.cc
+    hipLanguageExtensions.cc
+    hipLaunchBounds.cc
+    hipLaunchBoundsBasic.cc
+    hipLaunchParm.cc
+    hipLaunchParmFunctor.cc
+    hipMemFaultStackAllocation.cc
+    hipPrintfKernel.cc
+    hipTestConstant.cc
+    hipTestGlobalVariable.cc
+    hipTestMemKernel.cc
+    hipTestUserSgprIncrease.cc
+)

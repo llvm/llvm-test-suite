@@ -738,6 +738,8 @@ declare_catch_test_dir(unit device_memory
 
 Excluded test cases are passed to each executable in the directory as `exclude:<name>` and `exclude:<name> - *` test specs, and the summary reports them as `Excluded`, counting each template instance. If every test case in a file would be excluded, leave the file out of `SOURCES` instead: a run that selects no tests fails.
 
+Some upstream directories mix compiler and runtime tests. For those, copy only the compiler test files and list the files left out, with a comment explaining it in `HipCatchTestLists.cmake`.
+
 ## Performance Considerations
 
 - **Build Time**: Each `.cc` file is compiled into a separate executable, which can increase build time. Use specific categories or subdirectories to reduce build scope.
@@ -786,6 +788,9 @@ External/HIP/catch/
 │   │   ├── memset.cc
 │   │   ├── memset_negative_kernels.cc      # hiprtc input, not a test
 │   │   └── memset_negative_kernels_rtc.hh
+│   ├── kernel/             # Kernel language features and ABI (compiler files only)
+│   │   ├── hip*.cc                         # 16 test files
+│   │   └── printf_common.h
 │   ├── launchBounds/       # __launch_bounds__ attribute
 │   │   ├── launch_bounds.cc
 │   │   ├── launch_bounds_compiler_error_kernels.cc  # currently unused, not a test
@@ -800,10 +805,12 @@ External/HIP/catch/
 │       └── *.hh                            # 25 shared headers
 ├── include/                # Common test headers
 │   ├── hip_array_common.hh
+│   ├── hip_test_checkers.hh
 │   ├── hip_test_common.hh
 │   ├── hip_test_context.hh
 │   ├── hip_test_features.hh
 │   ├── hip_test_filesystem.hh
+│   ├── hip_test_kernels.hh
 │   ├── hip_test_level.hh
 │   ├── hip_test_params.hh
 │   ├── cmd_options.hh
