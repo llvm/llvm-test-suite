@@ -735,8 +735,20 @@ declare_catch_test_dir(unit device_memory
 - `SOURCES` names the `.cc` files that upstream's `CMakeLists.txt` builds as tests, in its `TEST_SRC` lists. Other `.cc` files in the directory, such as sources fed to hiprtc as data, stay unlisted and are not built. A directory without an entry builds every `.cc` file it contains.
 - `EXCLUDE_TESTS` names the test cases whose `disabled:` list in upstream's `config/configs/unit/<subdir>.yaml` includes `amd_linux`. Upstream applies that YAML through `ENABLE_YAML_TAGS`, which this build does not use, so without an entry those tests run. Names must match exactly, because Catch2 silently ignores a name that matches nothing; recheck the YAML on every sync. The name of a templated test case also covers every instance of it, which Catch2 registers as `<name> - <type>`.
 - `LINK_LIBS` names the ROCm libraries the tests need, matching `LINKER_LIBS` in upstream's `CMakeLists.txt`. Each one is linked from the ROCm installation of the variant being built, and configuration fails if it is missing. Directories with `*_RTC` test cases need `hiprtc`.
+- `SOURCE_COMPILE_OPTIONS` supplies an extra compiler option for one listed source as `<source>:<option>`. Repeat the entry to supply multiple options. For example, `unit/deviceLib` uses `bfloat16.cc:-DHIP_ENABLE_WARP_SYNC_BUILTINS` to match upstream's source-specific definition.
 
 Excluded test cases are passed to each executable in the directory as `exclude:<name>` and `exclude:<name> - *` test specs, and the summary reports them as `Excluded`, counting each template instance. If every test case in a file would be excluded, leave the file out of `SOURCES` instead: a run that selects no tests fails.
+
+### deviceLib Port
+
+The deviceLib sources and required helper headers are copied unchanged from
+rocm-systems commit `b827f62b13ced53cdaabcce8b0d627c8fd8c657b`. The port registers
+66 executables from upstream's common and AMD Linux test lists.
+
+`deviceAllocation.cc` is included, with its three code-object test cases
+excluded because this build does not generate the required `kerDev*.code`
+inputs. The host symbol API test, architecture-specific tests, and other
+unregistered inputs are listed in `HipCatchTestLists.cmake`.
 
 ## Performance Considerations
 
@@ -786,24 +798,33 @@ External/HIP/catch/
 │   │   ├── memset.cc
 │   │   ├── memset_negative_kernels.cc      # hiprtc input, not a test
 │   │   └── memset_negative_kernels_rtc.hh
+│   ├── deviceLib/          # Device library builtins
+│   │   ├── *.cc                          # test executables; see HipCatchTestLists.cmake
+│   │   ├── kerDev*.cc                    # code-object inputs, not tests
+│   │   ├── defs.h
+│   │   └── deviceAllocCommon.h
 │   ├── launchBounds/       # __launch_bounds__ attribute
 │   │   ├── launch_bounds.cc
 │   │   ├── launch_bounds_compiler_error_kernels.cc  # currently unused, not a test
 │   │   ├── launch_bounds_negative_kernels_rtc.hh
 │   │   └── launch_bounds_parse_error_kernels.cc     # currently unused, not a test
-│   └── math/               # Device math library (68 files)
-│       ├── casting_*_funcs.cc              # 7 casting test files
-│       ├── *_intrinsics.cc                 # 3 intrinsics tests (double, single, integer)
-│       ├── half_precision_*.cc             # 3 half-precision tests
-│       ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
-│       ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
-│       └── *.hh                            # 25 shared headers
+│   ├── math/               # Device math library (68 files)
+│   │   ├── casting_*_funcs.cc              # 7 casting test files
+│   │   ├── *_intrinsics.cc                 # 3 intrinsics tests (double, single, integer)
+│   │   ├── half_precision_*.cc             # 3 half-precision tests
+│   │   ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
+│   │   ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
+│   │   └── *.hh                            # 25 shared headers
+│   └── vector_types/       # Header used by deviceLib vector-type tests
+│       └── vector_types_common.hh
 ├── include/                # Common test headers
 │   ├── hip_array_common.hh
+│   ├── hip_test_checkers.hh
 │   ├── hip_test_common.hh
 │   ├── hip_test_context.hh
 │   ├── hip_test_features.hh
 │   ├── hip_test_filesystem.hh
+│   ├── hip_test_kernels.hh
 │   ├── hip_test_level.hh
 │   ├── hip_test_params.hh
 │   ├── cmd_options.hh

@@ -17,6 +17,9 @@
 # LINK_LIBS names ROCm libraries the directory's tests need, matching the
 # LINKER_LIBS of upstream's CMakeLists.txt, for example hiprtc. Each is linked
 # from the ROCm installation of the variant being built.
+#
+# SOURCE_COMPILE_OPTIONS names extra compiler options for one source, as
+# <source>:<option>. Upstream sets these with set_source_files_properties.
 
 declare_catch_test_dir(unit compiler
   SOURCES
@@ -87,6 +90,96 @@ declare_catch_test_dir(unit math
 declare_catch_test_dir(unit launchBounds
   SOURCES
     launch_bounds.cc
+  LINK_LIBS
+    hiprtc
+)
+
+# Device library builtins. Upstream's common and AMD lists, which it builds for
+# every AMD GPU. Left out of SOURCES:
+#   hipTestDeviceSymbol.cc is a host symbol-API test.
+#   kerDev*.cc are device inputs for code objects, not tests.
+#   DynamicAllocas.cc is not in upstream's TEST_SRC.
+#   AtomicAdd_*.cc, unsafeAtomicAdd_{RTC,Coherent,NonCoherent}.cc,
+#   BuiltIns_fmax.cc, BuiltIns_fmin.cc, fp8_fnuz.cc and fp8_ocp.cc are built
+#   upstream only for gfx90a, gfx942, gfx950 or gfx1200/gfx1201.
+declare_catch_test_dir(unit deviceLib
+  SOURCES
+    deviceAllocation.cc
+    floatMath.cc
+    anyAll.cc
+    ballot.cc
+    clz.cc
+    ffs.cc
+    funnelshift.cc
+    brev.cc
+    popc.cc
+    ldg.cc
+    threadfence_system.cc
+    syncthreadsand.cc
+    syncthreadscount.cc
+    syncthreadsor.cc
+    Atomic_func.cc
+    DoublePrecisionIntrinsics.cc
+    DoublePrecisionMathDevice.cc
+    DoublePrecisionMathHost.cc
+    IntegerIntrinsics.cc
+    SinglePrecisionIntrinsics.cc
+    SinglePrecisionMathDevice.cc
+    SinglePrecisionMathHost.cc
+    SimpleAtomicsTest.cc
+    hipTestAtomicAdd.cc
+    hipStdComplex.cc
+    hipTestClock.cc
+    hip_trig.cc
+    hipDeviceMemcpy.cc
+    hipTestIncludeMath.cc
+    hipTestDotFunctions.cc
+    hipTestNew.cc
+    hipThreadFence.cc
+    hipTestDevice.cc
+    hipTestDeviceLimit.cc
+    hipTestDeviceDouble.cc
+    hipTestHost.cc
+    hadd.cc
+    unsafeAtomicAddDevice.cc
+    mbcnt.cc
+    bitExtract.cc
+    bitInsert.cc
+    floatTM.cc
+    hipMathFunctions.cc
+    hmax_hmin.cc
+    hipBfloat16.cc
+    hipVectorTypesHost.cc
+    hipVectorTypesDevice.cc
+    hipTestHalf.cc
+    hipTestHalfConstexpr.cc
+    hipTestNativeHalf.cc
+    hipComplex.cc
+    hipTestFMA.cc
+    hip_test_make_type.cc
+    bfloat16.cc
+    AtomicsWithRandomActiveLanesInWavefront.cc
+    fp16_ops.cc
+    fp8_host.cc
+    fp8_e8m0.cc
+    fp6_ocp.cc
+    fp4_ocp.cc
+    memcpy_async.cc
+    bfloat16_atomic_test.cc
+    fp16_atomic_test.cc
+    ext_ocp_fp6.cc
+    ext_ocp_fp8.cc
+    ext_ocp_fp4.cc
+  # Disabled for amd_linux in upstream config/configs/unit/deviceLib.yaml.
+  EXCLUDE_TESTS
+    Unit_Test_makechar_functionality
+    # These cases need kerDev*.code inputs that this build does not generate.
+    Unit_deviceAllocation_CodeObjects
+    Unit_deviceAllocation_Malloc_MulCodeObj
+    Unit_deviceAllocation_New_MulCodeObj
+  # Upstream compiles bfloat16.cc with this so __shfl_*_sync is declared.
+  SOURCE_COMPILE_OPTIONS
+    bfloat16.cc:-DHIP_ENABLE_WARP_SYNC_BUILTINS
   LINK_LIBS
     hiprtc
 )
