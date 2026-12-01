@@ -98,8 +98,11 @@ define_property(GLOBAL PROPERTY CATCH_SUBDIR_TARGETS_CREATED
 #   EXCLUDE_TESTS - Test case names to skip in every executable of the directory
 #   LINK_LIBS     - ROCm libraries, such as hiprtc, to link into every executable
 #                   of the directory
+#   SOURCE_COMPILE_OPTIONS
+#                 - Entries of the form <source>:<option>, applied only to that
+#                   source's executable. One entry is one option.
 function(declare_catch_test_dir CATEGORY SUBDIR)
-  cmake_parse_arguments(ARG "" "" "SOURCES;EXCLUDE_TESTS;LINK_LIBS" ${ARGN})
+  cmake_parse_arguments(ARG "" "" "SOURCES;EXCLUDE_TESTS;LINK_LIBS;SOURCE_COMPILE_OPTIONS" ${ARGN})
   if(NOT ARG_SOURCES)
     message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): no SOURCES given")
   endif()
@@ -107,6 +110,17 @@ function(declare_catch_test_dir CATEGORY SUBDIR)
     if(NOT EXISTS "${HIP_CATCH_TESTS_DIR}/${CATEGORY}/${SUBDIR}/${_src}")
       message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): listed source not found: ${_src}")
     endif()
+  endforeach()
+  foreach(_entry ${ARG_SOURCE_COMPILE_OPTIONS})
+    if(NOT _entry MATCHES "^([^:]+):(.*)$")
+      message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): SOURCE_COMPILE_OPTIONS entry must be <source>:<option>: ${_entry}")
+    endif()
+    set(_file "${CMAKE_MATCH_1}")
+    set(_opt "${CMAKE_MATCH_2}")
+    if(NOT _file IN_LIST ARG_SOURCES)
+      message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): compile option for source not in SOURCES: ${_file}")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_COMPILE_OPTIONS_${_file}" "${_opt}")
   endforeach()
   set_property(GLOBAL PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_SOURCES" "${ARG_SOURCES}")
   set_property(GLOBAL PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_EXCLUDE_TESTS" "${ARG_EXCLUDE_TESTS}")
@@ -508,6 +522,13 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
       ${HIP_GENERIC_TARGET_ARCHS}
     )
     message(STATUS "Added generic target compile options to ${_test_exe}")
+  endif()
+
+  # Per-source options recorded by declare_catch_test_dir. TEST_SOURCES is the
+  # single .cc file this executable is built from.
+  get_property(_src_opts GLOBAL PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_COMPILE_OPTIONS_${TEST_SOURCES}")
+  if(_src_opts)
+    target_compile_options(${_test_exe} PRIVATE ${_src_opts})
   endif()
 
   # Link options - platform-specific handling
