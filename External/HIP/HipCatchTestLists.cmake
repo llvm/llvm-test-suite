@@ -97,7 +97,9 @@ declare_catch_test_dir(unit launchBounds
 # Device library builtins. Upstream's common and AMD lists, which it builds for
 # every AMD GPU. Left out of SOURCES:
 #   hipTestDeviceSymbol.cc is a host symbol-API test.
-#   kerDev*.cc are device inputs for code objects, not tests.
+#   hip_test_make_type.cc has only Unit_Test_makechar_functionality, which
+#   upstream disables for amd_linux; leave out the entirely disabled executable.
+#   kerDev*.cc build the code objects loaded by deviceAllocation.cc.
 #   DynamicAllocas.cc is not in upstream's TEST_SRC.
 #   AtomicAdd_*.cc, unsafeAtomicAdd_{RTC,Coherent,NonCoherent}.cc,
 #   BuiltIns_fmax.cc, BuiltIns_fmin.cc, fp8_fnuz.cc and fp8_ocp.cc are built
@@ -156,7 +158,6 @@ declare_catch_test_dir(unit deviceLib
     hipTestNativeHalf.cc
     hipComplex.cc
     hipTestFMA.cc
-    hip_test_make_type.cc
     bfloat16.cc
     AtomicsWithRandomActiveLanesInWavefront.cc
     fp16_ops.cc
@@ -170,13 +171,6 @@ declare_catch_test_dir(unit deviceLib
     ext_ocp_fp6.cc
     ext_ocp_fp8.cc
     ext_ocp_fp4.cc
-  # Disabled for amd_linux in upstream config/configs/unit/deviceLib.yaml.
-  EXCLUDE_TESTS
-    Unit_Test_makechar_functionality
-    # These cases need kerDev*.code inputs that this build does not generate.
-    Unit_deviceAllocation_CodeObjects
-    Unit_deviceAllocation_Malloc_MulCodeObj
-    Unit_deviceAllocation_New_MulCodeObj
   # Upstream compiles bfloat16.cc with this so __shfl_*_sync is declared.
   SOURCE_COMPILE_OPTIONS
     bfloat16.cc:-DHIP_ENABLE_WARP_SYNC_BUILTINS

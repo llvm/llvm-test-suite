@@ -743,12 +743,22 @@ Excluded test cases are passed to each executable in the directory as `exclude:<
 
 The deviceLib sources and required helper headers are copied unchanged from
 rocm-systems commit `b827f62b13ced53cdaabcce8b0d627c8fd8c657b`. The port registers
-66 executables from upstream's common and AMD Linux test lists.
+65 executables from upstream's common and AMD Linux test lists.
 
-`deviceAllocation.cc` is included, with its three code-object test cases
-excluded because this build does not generate the required `kerDev*.code`
-inputs. The host symbol API test, architecture-specific tests, and other
-unregistered inputs are listed in `HipCatchTestLists.cmake`.
+`hip_test_make_type.cc` is not registered because its only test case,
+`Unit_Test_makechar_functionality`, is disabled upstream for `amd_linux`.
+Leaving out the executable avoids running Catch2 with no selected tests.
+
+`deviceAllocation.cc` runs all of its test cases. Its four `kerDev*.cc` helpers
+are compiled with `--cuda-device-only` into the `kerDev*.code` files loaded by
+the test. These build dependencies use the configured compiler, build flags,
+GPU architectures, and ROCm variant. Each variant has a separate
+`catch_tests/deviceAllocation-<variant>` directory, which is also the test's
+working directory so its relative module paths resolve.
+
+There are no case exclusions for deviceLib. The host symbol API test,
+architecture-specific tests, and other unregistered sources are listed in
+`HipCatchTestLists.cmake`.
 
 ## Performance Considerations
 
