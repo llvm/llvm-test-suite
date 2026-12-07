@@ -1,1 +1,1 @@
-RUN: tests/fail.sh
+RUN: ./tests/fail.sh

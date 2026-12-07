@@ -570,7 +570,7 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
     llvm_test_run(WORKDIR "%S/catch_tests/generic-${VARIANT_SUFFIX}"
                   EXECUTABLE "../${_test_exe}" "--reporter" "console" ${_exclude_args})
   else()
-    llvm_test_run(EXECUTABLE "catch_tests/${_test_exe}" "--reporter" "console" ${_exclude_args})
+    llvm_test_run(EXECUTABLE "./catch_tests/${_test_exe}" "--reporter" "console" ${_exclude_args})
   endif()
 
   # Add verification to check if test passed
