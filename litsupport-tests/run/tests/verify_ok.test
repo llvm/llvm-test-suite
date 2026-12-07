@@ -1,2 +1,2 @@
-RUN: tests/a.sh
-VERIFY: tests/a.sh
+RUN: ./tests/a.sh
+VERIFY: ./tests/a.sh
