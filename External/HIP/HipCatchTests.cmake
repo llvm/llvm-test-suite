@@ -98,8 +98,11 @@ define_property(GLOBAL PROPERTY CATCH_SUBDIR_TARGETS_CREATED
 #   EXCLUDE_TESTS - Test case names to skip in every executable of the directory
 #   LINK_LIBS     - ROCm libraries, such as hiprtc, to link into every executable
 #                   of the directory
+#   SOURCE_COMPILE_OPTIONS
+#                 - Entries of the form <source>:<option>, applied only to that
+#                   source's executable. One entry is one option.
 function(declare_catch_test_dir CATEGORY SUBDIR)
-  cmake_parse_arguments(ARG "" "" "SOURCES;EXCLUDE_TESTS;LINK_LIBS" ${ARGN})
+  cmake_parse_arguments(ARG "" "" "SOURCES;EXCLUDE_TESTS;LINK_LIBS;SOURCE_COMPILE_OPTIONS" ${ARGN})
   if(NOT ARG_SOURCES)
     message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): no SOURCES given")
   endif()
@@ -107,6 +110,17 @@ function(declare_catch_test_dir CATEGORY SUBDIR)
     if(NOT EXISTS "${HIP_CATCH_TESTS_DIR}/${CATEGORY}/${SUBDIR}/${_src}")
       message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): listed source not found: ${_src}")
     endif()
+  endforeach()
+  foreach(_entry ${ARG_SOURCE_COMPILE_OPTIONS})
+    if(NOT _entry MATCHES "^([^:]+):(.*)$")
+      message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): SOURCE_COMPILE_OPTIONS entry must be <source>:<option>: ${_entry}")
+    endif()
+    set(_file "${CMAKE_MATCH_1}")
+    set(_opt "${CMAKE_MATCH_2}")
+    if(NOT _file IN_LIST ARG_SOURCES)
+      message(FATAL_ERROR "declare_catch_test_dir(${CATEGORY} ${SUBDIR}): compile option for source not in SOURCES: ${_file}")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_COMPILE_OPTIONS_${_file}" "${_opt}")
   endforeach()
   set_property(GLOBAL PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_SOURCES" "${ARG_SOURCES}")
   set_property(GLOBAL PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_EXCLUDE_TESTS" "${ARG_EXCLUDE_TESTS}")
@@ -420,6 +434,37 @@ function(create_generic_target_executables TEST_BASENAME TEST_DIR VARIANT_SUFFIX
   endif()
 endfunction()
 
+# Build the modules loaded by deviceAllocation.cc. Their filenames are fixed
+# upstream, so isolate each ROCm variant in its own working directory.
+function(create_device_allocation_code_objects TEST_TARGET TEST_DIR VARIANT_SUFFIX ROCM_PATH)
+  set(_output_dir "${CMAKE_CURRENT_BINARY_DIR}/catch_tests/deviceAllocation-${VARIANT_SUFFIX}")
+  string(TOUPPER "${CMAKE_BUILD_TYPE}" _build_type)
+  separate_arguments(_device_flags NATIVE_COMMAND
+    "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_build_type}}")
+  set(_code_objects "")
+  foreach(_kernel kerDevAllocSingleKer kerDevAllocMultCO kerDevWriteMultCO kerDevFreeMultCO)
+    set(_source "${TEST_DIR}/${_kernel}.cc")
+    set(_output "${_output_dir}/${_kernel}.code")
+    add_custom_command(
+      OUTPUT "${_output}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_output_dir}"
+      COMMAND ${CMAKE_CXX_COMPILER}
+        ${_device_flags} ${VariantCPPFLAGS}
+        --cuda-device-only -x hip -std=c++17
+        "-I${ROCM_PATH}/include"
+        "-I${HIP_CATCH_TESTS_DIR}/include"
+        "${_source}" -o "${_output}"
+      DEPENDS "${_source}" "${TEST_DIR}/defs.h"
+      COMMENT "Building ${_kernel}.code for ${VARIANT_SUFFIX}"
+      VERBATIM
+      COMMAND_EXPAND_LISTS
+    )
+    list(APPEND _code_objects "${_output}")
+  endforeach()
+  add_custom_target(${TEST_TARGET}-code-objects DEPENDS ${_code_objects})
+  add_dependencies(${TEST_TARGET} ${TEST_TARGET}-code-objects)
+endfunction()
+
 # Function to create a Catch test executable
 # Arguments:
 #   TEST_NAME     - Name of the test
@@ -510,6 +555,13 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
     message(STATUS "Added generic target compile options to ${_test_exe}")
   endif()
 
+  # Per-source options recorded by declare_catch_test_dir. TEST_SOURCES is the
+  # single .cc file this executable is built from.
+  get_property(_src_opts GLOBAL PROPERTY "CATCH_${CATEGORY}_${SUBDIR}_COMPILE_OPTIONS_${TEST_SOURCES}")
+  if(_src_opts)
+    target_compile_options(${_test_exe} PRIVATE ${_src_opts})
+  endif()
+
   # Link options - platform-specific handling
   # If using hipcc wrapper (AMD or NVIDIA backend), it handles flags automatically
   # Otherwise, add explicit flags for AMD clang
@@ -568,6 +620,12 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
     # Use WORKDIR to change directory before running (parsed as "cd DIR ; executable")
     # %S expands to source directory (where .test file is located)
     llvm_test_run(WORKDIR "%S/catch_tests/generic-${VARIANT_SUFFIX}"
+                  EXECUTABLE "../${_test_exe}" "--reporter" "console" ${_exclude_args})
+  elseif("${CATEGORY}" STREQUAL "unit" AND "${SUBDIR}" STREQUAL "deviceLib" AND
+         "${TEST_SOURCES}" STREQUAL "deviceAllocation.cc")
+    create_device_allocation_code_objects("${_test_exe}" "${TEST_DIR}" "${VARIANT_SUFFIX}" "${ROCM_PATH}")
+    # hipModuleLoad uses the bare filenames from defs.h.
+    llvm_test_run(WORKDIR "%S/catch_tests/deviceAllocation-${VARIANT_SUFFIX}"
                   EXECUTABLE "../${_test_exe}" "--reporter" "console" ${_exclude_args})
   else()
     llvm_test_run(EXECUTABLE "./catch_tests/${_test_exe}" "--reporter" "console" ${_exclude_args})
