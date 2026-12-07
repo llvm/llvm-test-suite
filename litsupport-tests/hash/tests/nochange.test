@@ -1,1 +1,1 @@
-RUN: tests/foo.sh
+RUN: ./tests/foo.sh

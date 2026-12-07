@@ -34,8 +34,10 @@ class ShellCommand:
         if self.workdir is not None:
             result += "cd %s && " % quote(self.workdir)
 
-        for key, value in self.envvars.items():
-            result += "%s=%s " % (key, quote(value))
+        if self.envvars:
+            result += "env "
+            for key, value in self.envvars.items():
+                result += "%s=%s " % (key, quote(value))
 
         res_list = [self.executable] + self.arguments
         result += " ".join(map(quote, res_list))
@@ -110,6 +112,14 @@ def parse(commandline):
             continue
 
         if first_word:
+            # Skip leading 'env' used to set environment variables for lit's
+            # internal shell.
+            if (
+                token == "env"
+                and i < len(tokens)
+                and re.match("([A-Za-z_][A-Za-z_0-9]*)=(.*)", tokens[i])
+            ):
+                continue
             # Is it an environment variable assignment?
             assignment = re.match("([A-Za-z_][A-Za-z_0-9]*)=(.*)", token)
             if assignment:

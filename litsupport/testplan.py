@@ -1,6 +1,7 @@
 """
 Datastructures for test plans; Parsing of .test files; Executing test plans.
 """
+import inspect
 import lit.Test
 import lit.TestRunner
 import logging
@@ -47,26 +48,30 @@ def mutateScript(context, script, mutator):
     return mutated_script
 
 
-def _executeScript(context, script, scriptBaseName, useExternalSh=True):
+def _executeScript(context, script, scriptBaseName):
     """Execute an array of strings with shellcommands (a script)."""
     if len(script) == 0:
         return "", "", 0, None
 
-    if useExternalSh:
-        execdir = None
-        executeFunc = lit.TestRunner.executeScript
-    else:
-        execdir = os.getcwd()
-        executeFunc = lit.TestRunner.executeScriptInternal
+    execdir = os.getcwd()
+    executeFunc = lit.TestRunner.executeScriptInternal
 
     logging.info("\n".join(script))
-    res = executeFunc(
-        context.test,
-        context.litConfig,
-        context.tmpBase + "_" + scriptBaseName,
-        script,
-        execdir,
-    )
+    kwargs = {}
+    if "debug" in inspect.signature(executeFunc).parameters:
+        kwargs["debug"] = False
+    scriptFatal = getattr(lit.TestRunner, "ScriptFatal", ())
+    try:
+        res = executeFunc(
+            context.test,
+            context.litConfig,
+            context.tmpBase + "_" + scriptBaseName,
+            script,
+            execdir,
+            **kwargs,
+        )
+    except scriptFatal as e:
+        res = lit.Test.Result(lit.Test.FAIL, str(e))
     # The executeScript() functions return lit.Test.Result in some error
     # conditions instead of the normal tuples. Having different return types is
     # really annoying so we transform it back to the usual tuple.
