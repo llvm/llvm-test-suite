@@ -577,8 +577,13 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
   #
   # In traditional_output mode timeit wraps the executable with
   # --append-exitstatus, which appends "exit N" as the last line of %o and
-  # returns 0 itself.  Catch2 exits 0 when all matched tests pass or are
-  # skipped, and non-zero on failure, no-match, or crash.
+  # returns 0 itself.  Catch2 3.8.1 exit codes:
+  #   0  — all matched tests passed
+  #   4  — all matched tests were skipped (AllTestsSkippedExitCode)
+  #   2  — no test cases matched the spec (treated as an error here)
+  #   42 — one or more test cases failed
+  # We accept 0 (pass) and 4 (all-skipped); the whole-line anchor (-x)
+  # prevents "exit 4" from also matching "exit 42" (failure).
   #
   # The previous check (`! grep -q failed %o`) had two bugs:
   #   1. False failures — "failed" can appear in skip reasons or diagnostics
@@ -589,7 +594,7 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
   #
   # Checking the exit-code line is the same signal that fpcmp-based tests
   # rely on elsewhere in the test suite.
-  llvm_test_verify("tail -1 %o | grep -q 'exit 0'")
+  llvm_test_verify("tail -n 1 %o | grep -Eqx 'exit (0|4)'")
 
   llvm_add_test(${_test_exe}.test catch_tests/${_test_exe})
 
