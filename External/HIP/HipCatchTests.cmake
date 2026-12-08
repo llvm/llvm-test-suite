@@ -573,10 +573,28 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
     llvm_test_run(EXECUTABLE "./catch_tests/${_test_exe}" "--reporter" "console" ${_exclude_args})
   endif()
 
-  # Add verification to check if test passed
-  # Catch2 prints "test cases: X | Y failed" when tests fail
-  # Check for failure indicators in output (%o expands to Output/<test_name>.test.out)
-  llvm_test_verify("! grep -q failed %o")
+  # Verify the test by checking Catch2's exit code.
+  #
+  # In traditional_output mode timeit wraps the executable with
+  # --append-exitstatus, which appends "exit N" as the last line of %o and
+  # returns 0 itself.  Catch2 3.8.1 exit codes:
+  #   0  — all matched tests passed
+  #   4  — all matched tests were skipped (AllTestsSkippedExitCode)
+  #   2  — no test cases matched the spec (treated as an error here)
+  #   42 — one or more test cases failed
+  # We accept 0 (pass) and 4 (all-skipped); the whole-line anchor (-x)
+  # prevents "exit 4" from also matching "exit 42" (failure).
+  #
+  # The previous check (`! grep -q failed %o`) had two bugs:
+  #   1. False failures — "failed" can appear in skip reasons or diagnostics
+  #      (e.g. kCoherentHostAllocFailed in unit/deviceLib) even when Catch2
+  #      passed.
+  #   2. False passes — a crash, missing library, or "No test cases matched"
+  #      produces non-zero exit without printing "failed".
+  #
+  # Checking the exit-code line is the same signal that fpcmp-based tests
+  # rely on elsewhere in the test suite.
+  llvm_test_verify("tail -n 1 %o | grep -Eqx 'exit (0|4)'")
 
   llvm_add_test(${_test_exe}.test catch_tests/${_test_exe})
 

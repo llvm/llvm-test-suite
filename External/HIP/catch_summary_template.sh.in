@@ -109,11 +109,13 @@ for test in catch_tests/catch_@CATCH_CATEGORY@_@CATCH_SUBDIR@_*-@CATCH_VARIANT_S
         PASSED_TESTS=$((PASSED_TESTS + CASES_PASSED))
         FAILED_TESTS=$((FAILED_TESTS + CASES_FAILED))
         # Categorize incomplete tests using exit code
-        # Exit code is appended by timeit as "exit X" at the end of output
+        # Exit code is appended by timeit as "exit X" at the end of output.
+        # Catch2 3.8.1 exits 4 (AllTestsSkippedExitCode) when every selected
+        # test is skipped, so treat exit 4 the same as exit 0 here.
         INCOMPLETE=$((FILE_TOTAL - CASES_PASSED - CASES_FAILED - RUNTIME_SKIPPED))
         FILE_EXIT=$(grep '^exit [0-9]' "$OUT_FILE" 2>/dev/null | tail -1 | grep -o '[0-9]*' || echo 1)
         if [ $INCOMPLETE -gt 0 ]; then
-          if [ "$FILE_EXIT" -eq 0 ]; then
+          if [ "$FILE_EXIT" -eq 0 ] || [ "$FILE_EXIT" -eq 4 ]; then
             SKIPPED_TESTS=$((SKIPPED_TESTS + INCOMPLETE))
           else
             CRASHED_TESTS=$((CRASHED_TESTS + INCOMPLETE))
