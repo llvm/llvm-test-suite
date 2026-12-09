@@ -2,6 +2,8 @@
   "name": "test_suite",
   "metrics": [
     {"name": "execution_time", "type": "real", "display_name": "Execution Time", "unit": "seconds", "unit_abbrev": "s", "dashboard": true},
+    {"name": "instructions", "type": "integer", "display_name": "Instructions Retired", "unit": "instructions"},
+    {"name": "cycles", "type": "integer", "display_name": "CPU Cycles", "unit": "cycles"},
     {"name": "compile_time", "type": "real", "display_name": "Compile Time", "unit": "seconds", "unit_abbrev": "s", "dashboard": true},
     {"name": "link_time", "type": "real", "display_name": "Link Time", "unit": "seconds", "unit_abbrev": "s"},
     {"name": "compile_peak_memory", "type": "integer", "display_name": "Compile Peak Memory", "unit": "bytes", "unit_abbrev": "B"},

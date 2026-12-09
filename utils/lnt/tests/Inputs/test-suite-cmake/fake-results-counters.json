@@ -1,0 +1,15 @@
+{
+    "tests": [
+        {
+            "name": "test-suite :: foo",
+            "elapsed": "1.0",
+            "code": "PASS",
+            "metrics": {
+                "compile_time": 1.3,
+                "exec_time": 1.4,
+                "exec_instructions": 5000,
+                "exec_cycles": 2000
+            }
+        }
+    ]
+}

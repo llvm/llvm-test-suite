@@ -16,6 +16,7 @@ def test(name, code, **metrics):
 long_name = 'SingleSource/' + 'x' * 250 + '.test'
 first_build = {'tests': [
     test('B/b.test', 'PASS', compile_time=2.0, link_time=0.5, exec_time=1,
+         exec_instructions=3000, exec_cycles=1200,
          compile_maxrss=4096, link_maxrss=0, size=100, **{'size..text': 50}),
     test('A/a.test', 'PASS', compile_time=1.0, exec_time=3.5,
          score=float('nan'), hash='', **{'size.__text': 8.5}),
@@ -25,7 +26,7 @@ first_build = {'tests': [
 ]}
 second_run = {'tests': [
     test('B/b.test', 'FAIL', compile_time=2.0, link_time=0.5, exec_time=1.5,
-         size=100, score='not a number', hash=True, **{'size..text': 50}),
+         exec_instructions=4000, exec_cycles=1600, size=100, score='not a number', hash=True, **{'size..text': 50}),
 ]}
 rebuilt = {'tests': [
     test('B/b.test', 'PASS', compile_time=2.5, link_time=0.75, exec_time=2.0,
@@ -75,10 +76,10 @@ EXPECTED = {
         # that has no entry.
         {'name': 'B/b', 'profile': 'cHJvZmlsZQ==', 'samples': [
             {'binary_size': 100, 'code_size': 50, 'compile_peak_memory': 4096,
-             'compile_time': 2.0, 'execution_time': 1.0, 'link_time': 0.5,
-             'status': 'PASS'},
-            {'binary_size': 100, 'code_size': 50, 'execution_time': 1.5,
-             'status': 'FAIL'},
+             'compile_time': 2.0, 'cycles': 1200, 'execution_time': 1.0,
+             'instructions': 3000, 'link_time': 0.5, 'status': 'PASS'},
+            {'binary_size': 100, 'code_size': 50, 'cycles': 1600,
+             'execution_time': 1.5, 'instructions': 4000, 'status': 'FAIL'},
             {'binary_size': 100, 'code_size': 50, 'compile_time': 2.5,
              'execution_time': 2.0, 'link_time': 0.75, 'status': 'PASS'},
         ]},
@@ -93,6 +94,8 @@ if submission != EXPECTED:
 # Integer metrics are integers, so that their JSON has no fractional part.
 assert type(submission['tests'][2]['samples'][0]['code_size']) is int
 assert type(submission['tests'][2]['samples'][0]['execution_time']) is float
+assert type(submission['tests'][2]['samples'][0]['instructions']) is int
+assert type(submission['tests'][2]['samples'][0]['cycles']) is int
 
 rendered = render(submission)
 assert rendered.endswith('\n') and '\n' not in rendered[:-1], rendered

@@ -1,0 +1,39 @@
+# Check where the instruction and cycle counts of a test go. The v4 server
+# rejects a report with a metric that is not in its test suite schema, so they
+# are only in the v1 report with --submit-hw-counters. The v5 report always has
+# them.
+#
+# DEFINE: %{run} = \
+# DEFINE:   %{run-test-suite} \
+# DEFINE:     --sandbox %t.SANDBOX \
+# DEFINE:     --no-timestamp \
+# DEFINE:     --no-auto-name \
+# DEFINE:     --test-suite %S/Inputs/test-suite-cmake \
+# DEFINE:     --cc %S/Inputs/FakeCompilers/clang-r154331 \
+# DEFINE:     --use-cmake %S/Inputs/test-suite-cmake/fake-cmake \
+# DEFINE:     --use-make %S/Inputs/test-suite-cmake/fake-make \
+# DEFINE:     --use-lit %S/Inputs/test-suite-cmake/fake-lit-counters
+
+# By default the v1 report leaves them out.
+# RUN: rm -rf %t.SANDBOX
+# RUN: %{run} > %t.log 2> %t.err
+# RUN: filecheck --check-prefix CHECK-DEFAULT < %t.SANDBOX/build/report.json %s
+# CHECK-DEFAULT:     "Name": "nts.foo.exec"
+# CHECK-DEFAULT-NOT: nts.foo.instructions
+# CHECK-DEFAULT-NOT: nts.foo.cycles
+
+# With --submit-hw-counters the v1 report has them.
+# RUN: rm -rf %t.SANDBOX
+# RUN: %{run} --submit-hw-counters > %t.log 2> %t.err
+# RUN: filecheck --check-prefix CHECK-V1 < %t.SANDBOX/build/report.json %s
+# CHECK-V1-DAG: "Name": "nts.foo.instructions"
+# CHECK-V1-DAG: "Name": "nts.foo.cycles"
+
+# The v5 report has them without it.
+# RUN: rm -rf %t.SANDBOX
+# RUN: %{run} my-machine --report-format v5 --commit abc123 > %t.log 2> %t.err
+# RUN: %{python} -m json.tool %t.SANDBOX/build/report.v5.json \
+# RUN:   | filecheck --check-prefix CHECK-V5 %s
+# CHECK-V5:      "cycles": 2000,
+# CHECK-V5-NEXT: "execution_time": 1.4,
+# CHECK-V5-NEXT: "instructions": 5000,

@@ -14,6 +14,8 @@ from .util import logger
 # left out.
 METRICS = {
     'exec_time': ('execution_time', float),
+    'exec_instructions': ('instructions', int),
+    'exec_cycles': ('cycles', int),
     'compile_time': ('compile_time', float),
     'link_time': ('link_time', float),
     'compile_maxrss': ('compile_peak_memory', int),

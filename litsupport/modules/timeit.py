@@ -20,7 +20,7 @@ def _mutateCommandLine(context, commandline):
         timeit_name = "timeit-target"
 
     timeit = os.path.normpath("%s/tools/%s" % (config.test_source_root, timeit_name))
-    args = ["--timeout", "7200"]
+    args = ["--timeout", "7200", "--report-counters"]
     if os.name != 'nt':
         args += ["--limit-core", "0"]
         args += ["--limit-cpu", "7200"]
@@ -86,6 +86,7 @@ def _runLineHash(line):
 
 def _collectTime(context, timefiles, metric_name="exec_time"):
     total_time = 0.0
+    totals = {}
     assert len(timefiles) == len(context.raw_runscript)
     for i, (timefile, runline) in enumerate(zip(timefiles, context.raw_runscript)):
         filecontent = context.read_result_file(context, timefile)
@@ -97,7 +98,15 @@ def _collectTime(context, timefiles, metric_name="exec_time"):
             result.addMetric(metric_name, lit.Test.toMetricValue(time))
             context.micro_results[f"run{i}-{_runLineHash(runline)}"] = result
         total_time += time
-    return {metric_name: total_time}
+        for counter in ("instructions", "cycles"):
+            value = getCounterFromContents(filecontent, counter)
+            if value is not None:
+                totals[counter] = totals.get(counter, 0) + value
+    metrics = {metric_name: total_time}
+    # The counters are only reported on platforms that can measure them.
+    for counter, total in totals.items():
+        metrics["%s_%s" % (metric_name.removesuffix("_time"), counter)] = total
+    return metrics
 
 
 def mutatePlan(context, plan):
@@ -128,3 +137,14 @@ def getMaxRSSFromContents(contents):
         return 0
     m = re.match(r"maxrss\s+([0-9]+)", line[0])
     return int(m.group(1))
+
+
+def getCounterFromContents(contents, name):
+    """The value of the hardware counter `name` ("instructions" or "cycles"),
+    or None if the summary does not have it."""
+    from_bytes = lambda s: s.decode("utf-8") if type(s) == bytes else s
+    for line in contents.splitlines():
+        m = re.match(r"%s\s+([0-9]+)$" % name, from_bytes(line))
+        if m:
+            return int(m.group(1))
+    return None
