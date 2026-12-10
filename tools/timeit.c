@@ -262,7 +262,7 @@ LPSTR create_process_commandline(char *const argv[]) {
 #endif
 
 #ifdef TIMEIT_HAVE_COUNTERS
-/* Retired instructions and CPU cycles of the target and its descendants. */
+/* Retired instructions and CPU cycles of the target process. */
 struct hw_counters {
   int valid;
   unsigned long long instructions;
@@ -275,6 +275,8 @@ static struct hw_counters read_hw_counters(pid_t pid) {
   struct rusage_info_v4 info;
   if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&info) == 0) {
     c.valid = 1;
+    /* This unfortunately cannot capture the cycles and instructions of
+     * descendent PIDs. */
     c.instructions = info.ri_instructions;
     c.cycles = info.ri_cycles;
   }
