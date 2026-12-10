@@ -119,3 +119,26 @@ declare_catch_test_dir(unit kernel
     hipTestMemKernel.cc
     hipTestUserSgprIncrease.cc
 )
+
+# Warp-level intrinsics: shuffle, vote, ballot, match and warp reduce.
+# Upstream disables some cases only for amd_windows, so nothing is excluded.
+declare_catch_test_dir(unit warp
+  SOURCES
+    hipMatchSyncAllTests.cc
+    hipMatchSyncAnyTests.cc
+    hipShflSyncDownTests.cc
+    hipShflSyncTests.cc
+    hipShflSyncUpTests.cc
+    hipShflSyncXorTests.cc
+    hipShflTests.cc
+    hipShflUpDownTest.cc
+    hipVoteSyncTests.cc
+    warp_all.cc
+    warp_any.cc
+    warp_ballot.cc
+    warp_reduce.cc
+    warp_shfl.cc
+    warp_shfl_down.cc
+    warp_shfl_up.cc
+    warp_shfl_xor.cc
+)
