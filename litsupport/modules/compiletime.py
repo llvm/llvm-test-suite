@@ -22,16 +22,16 @@ def _getCompileTime(context):
                 fullpath = os.path.join(path, file)
                 with open(fullpath) as fd:
                     contents = fd.read()
-                compile_time += timeit.getUserTimeFromContents(contents)
-                compile_maxrss = max(compile_maxrss,
-                                     timeit.getMaxRSSFromContents(contents))
+                parsed = timeit.parseSummary(contents)
+                compile_time += parsed["time"]
+                compile_maxrss = max(compile_maxrss, parsed["maxrss"])
             elif file.endswith(".link.time") and file.startswith(prefix):
                 fullpath = os.path.join(path, file)
                 with open(fullpath) as fd:
                     contents = fd.read()
-                link_time += timeit.getUserTimeFromContents(contents)
-                link_maxrss = max(link_maxrss,
-                                  timeit.getMaxRSSFromContents(contents))
+                parsed = timeit.parseSummary(contents)
+                link_time += parsed["time"]
+                link_maxrss = max(link_maxrss, parsed["maxrss"])
     return {
         "compile_time": compile_time,
         "link_time": link_time,
