@@ -796,13 +796,17 @@ External/HIP/catch/
 │   │   ├── launch_bounds_compiler_error_kernels.cc  # currently unused, not a test
 │   │   ├── launch_bounds_negative_kernels_rtc.hh
 │   │   └── launch_bounds_parse_error_kernels.cc     # currently unused, not a test
-│   └── math/               # Device math library (68 files)
-│       ├── casting_*_funcs.cc              # 7 casting test files
-│       ├── *_intrinsics.cc                 # 3 intrinsics tests (double, single, integer)
-│       ├── half_precision_*.cc             # 3 half-precision tests
-│       ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
-│       ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
-│       └── *.hh                            # 25 shared headers
+│   ├── math/               # Device math library (68 files)
+│   │   ├── casting_*_funcs.cc              # 7 casting test files
+│   │   ├── *_intrinsics.cc                 # 3 intrinsics tests (double, single, integer)
+│   │   ├── half_precision_*.cc             # 3 half-precision tests
+│   │   ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
+│   │   ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
+│   │   └── *.hh                            # 25 shared headers
+│   └── warp/               # Warp shuffle, vote, ballot, match and reduce
+│       ├── hip*.cc, warp_*.cc              # 17 test files
+│       ├── warp_shfl_common.hh
+│       └── warp_vote_common.hh
 ├── include/                # Common test headers
 │   ├── hip_array_common.hh
 │   ├── hip_test_checkers.hh
@@ -814,8 +818,10 @@ External/HIP/catch/
 │   ├── hip_test_level.hh
 │   ├── hip_test_params.hh
 │   ├── cmd_options.hh
+│   ├── cpu_grid.h
 │   ├── resource_guards.hh
-│   └── utils.hh
+│   ├── utils.hh
+│   └── warp_common.hh
 └── hipTestMain/            # Test framework main files
     ├── main.cc
     ├── hip_test_context.cc
