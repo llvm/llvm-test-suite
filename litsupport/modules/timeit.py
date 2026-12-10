@@ -20,7 +20,7 @@ def _mutateCommandLine(context, commandline):
         timeit_name = "timeit-target"
 
     timeit = os.path.normpath("%s/tools/%s" % (config.test_source_root, timeit_name))
-    args = ["--timeout", "7200"]
+    args = ["--timeout", "7200", "--report-counters"]
     if os.name != 'nt':
         args += ["--limit-core", "0"]
         args += ["--limit-cpu", "7200"]
@@ -86,10 +86,12 @@ def _runLineHash(line):
 
 def _collectTime(context, timefiles, metric_name="exec_time"):
     total_time = 0.0
+    totals = {}
     assert len(timefiles) == len(context.raw_runscript)
     for i, (timefile, runline) in enumerate(zip(timefiles, context.raw_runscript)):
         filecontent = context.read_result_file(context, timefile)
-        time = getUserTimeFromContents(filecontent)
+        parsed = parseSummary(filecontent)
+        time = parsed["time"]
         # Report each RUN line of a multi-RUN-line test as a micro-test result,
         # e.g. "mytest.test:run0-1a2b3c4d".
         if len(timefiles) > 1:
@@ -97,7 +99,14 @@ def _collectTime(context, timefiles, metric_name="exec_time"):
             result.addMetric(metric_name, lit.Test.toMetricValue(time))
             context.micro_results[f"run{i}-{_runLineHash(runline)}"] = result
         total_time += time
-    return {metric_name: total_time}
+        for counter in ("instructions", "cycles"):
+            if counter in parsed:
+                totals[counter] = totals.get(counter, 0) + parsed[counter]
+    metrics = {metric_name: total_time}
+    # The counters are only reported on platforms that can measure them.
+    for counter, total in totals.items():
+        metrics["%s_%s" % (metric_name.removesuffix("_time"), counter)] = total
+    return metrics
 
 
 def mutatePlan(context, plan):
@@ -110,21 +119,20 @@ def mutatePlan(context, plan):
     )
 
 
-def getUserTimeFromContents(contents):
+def parseSummary(contents):
+    """Parse a timeit summary into a dict with "time" (float) and "maxrss"
+    (int, 0 if absent), plus "instructions" and "cycles" (int) when the
+    platform can measure them."""
     from_bytes = lambda s: s.decode("utf-8") if type(s) == bytes else s
-    lines = [from_bytes(l) for l in contents.splitlines()]
-    line = [line for line in lines if line.startswith("user")]
-    assert len(line) == 1
-
-    m = re.match(r"user\s+([0-9.]+)", line[0])
-    return float(m.group(1))
-
-
-def getMaxRSSFromContents(contents):
-    from_bytes = lambda s: s.decode("utf-8") if type(s) == bytes else s
-    lines = [from_bytes(l) for l in contents.splitlines()]
-    line = [line for line in lines if line.startswith("maxrss")]
-    if len(line) == 0:
-        return 0
-    m = re.match(r"maxrss\s+([0-9]+)", line[0])
-    return int(m.group(1))
+    values = {}
+    for line in contents.splitlines():
+        m = re.match(r"(user|maxrss|instructions|cycles)\s+([0-9.]+)", from_bytes(line))
+        if m:
+            assert m.group(1) not in values
+            values[m.group(1)] = m.group(2)
+    metrics = {
+        "time": float(values.pop("user")),
+        "maxrss": int(values.pop("maxrss", 0)),
+    }
+    metrics.update((name, int(value)) for name, value in values.items())
+    return metrics

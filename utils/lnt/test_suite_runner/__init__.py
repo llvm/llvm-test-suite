@@ -28,6 +28,10 @@ from .report import FAIL, PASS, XFAIL, Machine, Report, Run, TestSamples
 from .util import (fatal, init_logging, isexecfile, logger, mkdir_p,
                    resolve_command_path, timestamp)
 
+# The lit metrics that need `instructions` and `cycles` sample fields in the
+# v4 test suite schema of the server.
+HW_COUNTER_METRICS = ('exec_instructions', 'exec_cycles')
+
 KNOWN_SAMPLE_KEYS = ['compile', 'exec', 'hash', 'score']
 
 # How long converting a single profile for the v5 report may take, in seconds.
@@ -1150,6 +1154,8 @@ class TestSuiteTest(object):
             'size..text': 'code_size',
             # On Darwin, the section name is reported as `__text`.
             'size.__text': 'code_size',
+            'exec_instructions': 'instructions',
+            'exec_cycles': 'cycles',
             'mem_bytes': 'mem',
             'link_mem_bytes': 'mem'
         }
@@ -1162,6 +1168,8 @@ class TestSuiteTest(object):
             'size..text': float,
             # On Darwin, the section name is reported as `__text`.
             'size.__text': float,
+            'exec_instructions': int,
+            'exec_cycles': int,
             'mem_bytes': float,
             'link_mem_bytes': float
         }
@@ -1212,6 +1220,12 @@ class TestSuiteTest(object):
 
                     if k not in LIT_METRIC_TO_LNT or \
                        LIT_METRIC_TO_LNT[k] in ignore:
+                        continue
+                    # The v4 server rejects a whole report that has a metric
+                    # that its test suite schema does not define, so the
+                    # hardware counters are only sent when asked for.
+                    if k in HW_COUNTER_METRICS and \
+                            not self.opts.submit_hw_counters:
                         continue
                     server_name = name + '.' + LIT_METRIC_TO_LNT[k]
 
@@ -1619,6 +1633,11 @@ class TestSuiteTest(object):
               help="Do not submit the stat of this type (v1 only)",
               multiple=True, default=[],
               type=click.Choice(KNOWN_SAMPLE_KEYS))
+@click.option("--submit-hw-counters", "submit_hw_counters", is_flag=True,
+              help="Also submit the instruction and cycle counts in the v1 "
+                   "report. The server's test suite schema must have "
+                   "`instructions` and `cycles` sample fields, otherwise it "
+                   "rejects the whole report")
 @click.option("--single-result", "single_result",
               help="only execute this single test and apply "
                    "--single-result-predicate to calculate the exit "

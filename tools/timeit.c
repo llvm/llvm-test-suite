@@ -22,6 +22,11 @@
 #include <sys/resource.h>
 #include <sys/time.h>
 #include <sys/wait.h>
+
+#if defined(__APPLE__)
+#include <libproc.h>
+#define TIMEIT_HAVE_COUNTERS 1
+#endif
 #endif
 
 /* Enumeration for our exit status codes. */
@@ -86,6 +91,10 @@ static int g_append_exitstats = 0;
 
 /* \brief If non-zero, report maxrss in summary file and non-POSIX output. */
 static int g_report_maxrss = 0;
+
+/* \brief If non-zero, report retired instructions and CPU cycles in the summary
+ * file when the platform can measure them. */
+static int g_report_counters = 0;
 
 #ifdef _WIN32
 /* \brief If platform does not define rlim_t type, then define it as int. */
@@ -252,12 +261,38 @@ LPSTR create_process_commandline(char *const argv[]) {
 }
 #endif
 
+#ifdef TIMEIT_HAVE_COUNTERS
+/* Retired instructions and CPU cycles of the target process. */
+struct hw_counters {
+  int valid;
+  unsigned long long instructions;
+  unsigned long long cycles;
+};
+
+/* Must be called once the target has terminated, but before it is reaped. */
+static struct hw_counters read_hw_counters(pid_t pid) {
+  struct hw_counters c = {0, 0, 0};
+  struct rusage_info_v4 info;
+  if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&info) == 0) {
+    c.valid = 1;
+    /* This unfortunately cannot capture the cycles and instructions of
+     * descendent PIDs. */
+    c.instructions = info.ri_instructions;
+    c.cycles = info.ri_cycles;
+  }
+  return c;
+}
+#endif
+
 static int monitor_child_process(double start_time) {
   double real_time, user_time, sys_time;
   int res, status;
 #ifndef _WIN32
   struct rusage usage;
   unsigned long maxrss_bytes = 0;
+#ifdef TIMEIT_HAVE_COUNTERS
+  struct hw_counters counters = {0, 0, 0};
+#endif
 
   /* If we are running with a timeout, set up an alarm now. */
   if (g_timeout_in_seconds) {
@@ -267,6 +302,19 @@ static int monitor_child_process(double start_time) {
 
     alarm(g_timeout_in_seconds);
   }
+
+#if defined(__APPLE__)
+  /* The per-process counters can only be read while the target is still a
+   * zombie, so wait for it to terminate without reaping it first. */
+  if (g_report_counters) {
+    siginfo_t info;
+    do {
+      res = waitid(P_PID, (id_t)g_monitored_pid, &info, WEXITED | WNOWAIT);
+    } while (res < 0 && errno == EINTR);
+    if (res == 0)
+      counters = read_hw_counters(g_monitored_pid);
+  }
+#endif
 
   /* Wait for the process to terminate. */
   do {
@@ -431,6 +479,12 @@ static int monitor_child_process(double start_time) {
 #if defined(__APPLE__) || defined(__linux__) || defined(_AIX)
     if (g_report_maxrss)
       fprintf(fp, "%-10s %lu\n", "maxrss", maxrss_bytes);
+#endif
+#ifdef TIMEIT_HAVE_COUNTERS
+    if (g_report_counters && counters.valid) {
+      fprintf(fp, "%-10s %llu\n", "instructions", counters.instructions);
+      fprintf(fp, "%-10s %llu\n", "cycles", counters.cycles);
+    }
 #endif
     fclose(fp);
   }
@@ -762,7 +816,7 @@ static int execute(char * const argv[]) {
 
 #ifndef _WIN32
   pid_t pid;
-  
+
   /* Fork the child process. */
   pid = fork();
   if (pid < 0) {
@@ -834,6 +888,9 @@ static void usage(int is_error) {
   fprintf(stderr, "  %-20s %s", "--report-maxrss",
           WRAPPED
           "Report maximum resident set size (Currently Apple/Linux only, silently ignored on unsupported platforms).\n");
+  fprintf(stderr, "  %-20s %s", "--report-counters",
+          WRAPPED
+          "Report retired instructions and CPU cycles in the summary file (Currently Apple only, silently ignored on unsupported platforms).\n");
   _exit(is_error);
 }
 
@@ -918,6 +975,11 @@ int main(int argc, char * const argv[]) {
 
     if (streq(arg, "--report-maxrss")) {
       g_report_maxrss = 1;
+      continue;
+    }
+
+    if (streq(arg, "--report-counters")) {
+      g_report_counters = 1;
       continue;
     }
 

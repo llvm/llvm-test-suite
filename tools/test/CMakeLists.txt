@@ -4,6 +4,8 @@ configure_file(test_not.py test_not.py
   COPYONLY)
 configure_file(test_maxrss.py test_maxrss.py
   COPYONLY)
+configure_file(test_counters.py test_counters.py
+  COPYONLY)
 configure_file(fpcmp-input1 fpcmp-input1
   COPYONLY)
 configure_file(fpcmp-input2 fpcmp-input2
@@ -39,6 +41,14 @@ if(TARGET timeit-target AND NOT CMAKE_SYSTEM_NAME MATCHES "OS390")
   add_dependencies(alloc_mem timeit-target)
   llvm_test_run(EXECUTABLE ${Python_EXECUTABLE} "%b/test/test_maxrss.py" "$<TARGET_FILE:timeit-target>" "$<TARGET_FILE:alloc_mem>")
   llvm_add_test_for_target(alloc_mem)
+endif()
+
+# Check that timeit --report-counters reports the instruction and cycle counts.
+if(TARGET timeit-target AND APPLE)
+  llvm_test_executable_no_test(counters_prog ret0.c NO_PGO)
+  add_dependencies(counters_prog timeit-target)
+  llvm_test_run(EXECUTABLE ${Python_EXECUTABLE} "%b/test/test_counters.py" "$<TARGET_FILE:timeit-target>" "$<TARGET_FILE:counters_prog>")
+  llvm_add_test_for_target(counters_prog)
 endif()
 
 # Check that fpcmp can handle decimal numbers ending with a period correctly.
