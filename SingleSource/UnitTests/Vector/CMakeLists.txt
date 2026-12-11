@@ -13,6 +13,9 @@ endif()
 if(ARCH STREQUAL "AArch64")
   add_subdirectory(AArch64)
 endif()
+if(ARCH STREQUAL "riscv64")
+  add_subdirectory(RISCV)
+endif()
 # The value of LOONGARCH_CPU_SUPPORTS_SX means if the target machine
 # can run LSX tests. Its value is set automatically by detecting
 # process for native compile. While for cross compile, it needs the
