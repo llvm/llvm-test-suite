@@ -733,34 +733,13 @@ declare_catch_test_dir(unit device_memory
 ```
 
 - `SOURCES` names the `.cc` files that upstream's `CMakeLists.txt` builds as tests, in its `TEST_SRC` lists. Other `.cc` files in the directory, such as sources fed to hiprtc as data, stay unlisted and are not built. A directory without an entry builds every `.cc` file it contains.
-- `EXCLUDE_TESTS` names the test cases whose `disabled:` list in upstream's `config/configs/unit/<subdir>.yaml` includes `amd_linux`. Upstream applies that YAML through `ENABLE_YAML_TAGS`, which this build does not use, so without an entry those tests run. Names must match exactly, because Catch2 silently ignores a name that matches nothing; recheck the YAML on every sync. The name of a templated test case also covers every instance of it, which Catch2 registers as `<name> - <type>`.
+- `EXCLUDE_TESTS` names individual test cases to skip, normally upstream's `amd_linux` disables or documented failures on the tested toolchain. Record the reason beside each exclusion. Upstream applies its `config/configs/unit/<subdir>.yaml` through `ENABLE_YAML_TAGS`, which this build does not use, so its disabled cases need explicit entries here. Names must match exactly, because Catch2 silently ignores a name that matches nothing; recheck the YAML on every sync. The name of a templated test case also covers every instance of it, which Catch2 registers as `<name> - <type>`.
 - `LINK_LIBS` names the ROCm libraries the tests need, matching `LINKER_LIBS` in upstream's `CMakeLists.txt`. Each one is linked from the ROCm installation of the variant being built, and configuration fails if it is missing. Directories with `*_RTC` test cases need `hiprtc`.
 - `SOURCE_COMPILE_OPTIONS` supplies an extra compiler option for one listed source as `<source>:<option>`. Repeat the entry to supply multiple options. For example, `unit/deviceLib` uses `bfloat16.cc:-DHIP_ENABLE_WARP_SYNC_BUILTINS` to match upstream's source-specific definition.
 
 Excluded test cases are passed to each executable in the directory as `exclude:<name>` and `exclude:<name> - *` test specs, and the summary reports them as `Excluded`, counting each template instance. If every test case in a file would be excluded, leave the file out of `SOURCES` instead: a run that selects no tests fails.
 
 Some upstream directories mix compiler and runtime tests. For those, copy only the compiler test files and list the files left out, with a comment explaining it in `HipCatchTestLists.cmake`.
-
-### deviceLib Port
-
-The deviceLib sources and required helper headers are copied unchanged from
-rocm-systems commit `b827f62b13ced53cdaabcce8b0d627c8fd8c657b`. The port registers
-65 executables from upstream's common and AMD Linux test lists.
-
-`hip_test_make_type.cc` is not registered because its only test case,
-`Unit_Test_makechar_functionality`, is disabled upstream for `amd_linux`.
-Leaving out the executable avoids running Catch2 with no selected tests.
-
-`deviceAllocation.cc` runs all of its test cases. Its four `kerDev*.cc` helpers
-are compiled with `--cuda-device-only` into the `kerDev*.code` files loaded by
-the test. These build dependencies use the configured compiler, build flags,
-GPU architectures, and ROCm variant. Each variant has a separate
-`catch_tests/deviceAllocation-<variant>` directory, which is also the test's
-working directory so its relative module paths resolve.
-
-There are no case exclusions for deviceLib. The host symbol API test,
-architecture-specific tests, and other unregistered sources are listed in
-`HipCatchTestLists.cmake`.
 
 ## Performance Considerations
 

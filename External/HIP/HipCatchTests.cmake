@@ -465,6 +465,34 @@ function(create_device_allocation_code_objects TEST_TARGET TEST_DIR VARIANT_SUFF
   add_dependencies(${TEST_TARGET} ${TEST_TARGET}-code-objects)
 endfunction()
 
+# Some HIP headers declare integral __half assignment as device-only. Probe
+# this prerequisite before registering its host/device regression test. Compile
+# a static library so the check needs neither a GPU nor HIP runtime linking.
+function(check_hip_half_integral_assignment OUT_VAR VARIANT_SUFFIX ROCM_PATH)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+  set(CMAKE_CXX_STANDARD 17)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+  set(CMAKE_REQUIRED_INCLUDES "${ROCM_PATH}/include")
+  string(JOIN " " CMAKE_REQUIRED_FLAGS ${VariantCPPFLAGS} -x hip)
+  string(MAKE_C_IDENTIFIER "HIP_HALF_INTEGRAL_ASSIGN_${VARIANT_SUFFIX}" _check_var)
+  # Recheck on configuration, including when headers change at the same path.
+  unset(${_check_var} CACHE)
+  unset(${_check_var})
+  check_cxx_source_compiles([=[
+    #include <hip/hip_fp16.h>
+    __host__ __device__ void assign_half(__half &h) {
+      h = int(3);
+      h = short(7);
+      h = unsigned(10);
+      h = static_cast<long long>(15);
+    }
+    __global__ void assign_kernel(__half *h) { assign_half(*h); }
+    int main() { __half h; assign_half(h); }
+  ]=] ${_check_var})
+  set(${OUT_VAR} "${${_check_var}}" PARENT_SCOPE)
+endfunction()
+
 # Function to create a Catch test executable
 # Arguments:
 #   TEST_NAME     - Name of the test
@@ -732,6 +760,20 @@ function(create_catch_tests_for_subdir CATEGORY SUBDIR VARIANT_SUFFIX ROCM_PATH)
     # Get the test name from the source filename (without extension)
     get_filename_component(_test_basename "${_src}" NAME_WE)
     set(_test_name "catch_${CATEGORY}_${SUBDIR}_${_test_basename}")
+
+    if("${CATEGORY}" STREQUAL "unit" AND "${SUBDIR}" STREQUAL "deviceLib" AND
+       "${_src}" STREQUAL "hipTestHalfIntegralAssign_test.cc")
+      check_hip_half_integral_assignment(_has_half_integral_assign "${VARIANT_SUFFIX}" "${ROCM_PATH}")
+      if(NOT _has_half_integral_assign)
+        message(STATUS "Skipping ${_src} for ${VARIANT_SUFFIX}: host/device integral half assignment does not compile")
+        # Drop artifacts from an earlier supported configuration so lit and
+        # the summary's executable glob cannot report a stale test result.
+        file(REMOVE
+          "${CMAKE_CURRENT_BINARY_DIR}/${_test_name}-${VARIANT_SUFFIX}.test"
+          "${CMAKE_CURRENT_BINARY_DIR}/catch_tests/${_test_name}-${VARIANT_SUFFIX}${CMAKE_EXECUTABLE_SUFFIX}")
+        continue()
+      endif()
+    endif()
 
     message(STATUS "Creating Catch test: ${_test_name} from ${_src}")
 

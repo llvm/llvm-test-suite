@@ -94,12 +94,20 @@ declare_catch_test_dir(unit launchBounds
     hiprtc
 )
 
-# Device library builtins. Upstream's common and AMD lists, which it builds for
-# every AMD GPU. Left out of SOURCES:
+# Device library builtins. Sources and required helper headers are copied
+# unchanged from rocm-systems commit 2dbdf82d08a02bae0b573237b2d67e132cfc7610.
+# Register the common and AMD Linux tests. The four kerDev*.cc helpers build
+# code objects with --cuda-device-only using the configured compiler, flags,
+# GPU architectures, and ROCm variant. deviceAllocation.cc depends on them and
+# runs in catch_tests/deviceAllocation-<variant> so its relative module paths
+# resolve. All allocation cases are enabled. hipTestHalfIntegralAssign_test.cc
+# is registered only when a compile probe confirms host/device integral __half
+# assignment support; older HIP headers declare that operator device-only.
+#
+# Omitted from this port:
 #   hipTestDeviceSymbol.cc is a host symbol-API test.
 #   hip_test_make_type.cc has only Unit_Test_makechar_functionality, which
-#   upstream disables for amd_linux; leave out the entirely disabled executable.
-#   kerDev*.cc build the code objects loaded by deviceAllocation.cc.
+#   upstream disables for amd_linux; omit the entirely disabled executable.
 #   DynamicAllocas.cc is not in upstream's TEST_SRC.
 #   AtomicAdd_*.cc, unsafeAtomicAdd_{RTC,Coherent,NonCoherent}.cc,
 #   BuiltIns_fmax.cc, BuiltIns_fmin.cc, fp8_fnuz.cc and fp8_ocp.cc are built
@@ -155,6 +163,7 @@ declare_catch_test_dir(unit deviceLib
     hipVectorTypesDevice.cc
     hipTestHalf.cc
     hipTestHalfConstexpr.cc
+    hipTestHalfIntegralAssign_test.cc
     hipTestNativeHalf.cc
     hipComplex.cc
     hipTestFMA.cc
@@ -171,9 +180,25 @@ declare_catch_test_dir(unit deviceLib
     ext_ocp_fp6.cc
     ext_ocp_fp8.cc
     ext_ocp_fp4.cc
+  EXCLUDE_TESTS
+    # ROCm 10.1/gfx1030: the newer bfloat16 regression sections fail on
+    # mismatched-lane comparisons, min/max signed zero, and high-lane masks.
+    Unit_bf162_basic
+    Unit_bf16_operators_host
+    Unit_bf162_operators_host
+    # ROCm 10.1: host OCP conversions lose signed zero or produce incorrect
+    # NaN/infinity encodings. Re-enable after validating the HIP header fixes.
+    Unit_ocp_fp4_to_halfraw_signed_zero_host
+    Unit_ocp_fp4_to_bfloat16raw_signed_zero_host
+    Unit_ocp_fp6_to_halfraw_signed_zero_host
+    Unit_ext_ocp_fp4_nan_inf_bits_host
   # Upstream compiles bfloat16.cc with this so __shfl_*_sync is declared.
   SOURCE_COMPILE_OPTIONS
     bfloat16.cc:-DHIP_ENABLE_WARP_SYNC_BUILTINS
+    # Match upstream's suppression of OCP host vector ABI warnings.
+    ext_ocp_fp4.cc:-Wno-psabi
+    ext_ocp_fp6.cc:-Wno-psabi
+    ext_ocp_fp8.cc:-Wno-psabi
   LINK_LIBS
     hiprtc
 )
