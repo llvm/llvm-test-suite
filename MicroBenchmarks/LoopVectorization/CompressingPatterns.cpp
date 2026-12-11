@@ -88,13 +88,46 @@ DEF_SIMPLE_COMPRESS(compress_patterns_compress_liveout,
                     }),
                     ({ return Idx; }));
 
+// Pointer arguments are not marked "restrict" so runtime checks are needed.
+DEF_COMPRESS_LOOP(compress_patterns_compress_may_alias,
+                  /*arrayTys=*/(T *, T *, T *),
+                  /*params=*/(T *Src, T *Dst, T *Cmp), INIT_BLOCK(int Idx = 0;),
+                  (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                    if (Cmp[i])
+                      Dst[Idx++] = Src[i];
+                  }),
+                  RET_VOID);
+
+DEF_COMPRESS_LOOP(
+    compress_patterns_pointer_induction,
+    /*arrayTys=*/(T *, T *, T *),
+    /*params=*/(T *__restrict__ Src, T *__restrict__ Dst, T *__restrict__ Cmp),
+    INIT_BLOCK(), (for (unsigned i = 0; i < ITERATIONS; ++i) {
+      if (Cmp[i])
+        *Dst++ = Src[i];
+    }),
+    RET_VOID);
+
+// Pointer induction without restrict (noalias).
+DEF_COMPRESS_LOOP(compress_patterns_pointer_induction_may_alias,
+                  /*arrayTys=*/(T *, T *, T *),
+                  /*params=*/(T *Src, T *Dst, T *Cmp), INIT_BLOCK(),
+                  (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                    if (Cmp[i])
+                      *Dst++ = Src[i];
+                  }),
+                  RET_VOID);
+
 #define ADD_BENCHMARK(ty)                                                      \
   BENCHMARK_CASE(compress_patterns_single_compress, ty);                       \
   BENCHMARK_CASE(compress_patterns_single_expand, ty);                         \
   BENCHMARK_CASE(compress_patterns_nested_compress, ty);                       \
   BENCHMARK_CASE(compress_patterns_multiple_conditional_inductions, ty);       \
   BENCHMARK_CASE(compress_patterns_compress_and_expand_many, ty);              \
-  BENCHMARK_CASE(compress_patterns_compress_liveout, ty);
+  BENCHMARK_CASE(compress_patterns_compress_liveout, ty);                      \
+  BENCHMARK_CASE(compress_patterns_compress_may_alias, ty);                    \
+  BENCHMARK_CASE(compress_patterns_pointer_induction, ty);                     \
+  BENCHMARK_CASE(compress_patterns_pointer_induction_may_alias, ty);
 
 ADD_BENCHMARK(uint8_t);
 ADD_BENCHMARK(uint16_t);
