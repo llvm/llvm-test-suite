@@ -17,7 +17,7 @@
 #define _STRIP_PARENS(X) X
 #define STRIP_PARENS(X) _STRIP_PARENS(_Args X)
 
-template <typename T> bool compare_array(T *A, T *B) {
+template <typename T> bool compare(T *A, T *B) {
   for (unsigned i = 0; i < ITERATIONS; i++) {
     if (A[i] != B[i]) {
       std::cout << "array mismatch at index " << i << '\n';
@@ -25,12 +25,20 @@ template <typename T> bool compare_array(T *A, T *B) {
     }
   }
   return true;
-};
+}
+
+template <typename T> bool compare(T A, T B) {
+  if (A != B) {
+    std::cout << "scalar mismatch\n";
+    return false;
+  }
+  return true;
+}
 
 template <class Tuple, std::size_t... I>
-bool compare_tuple_of_arrays(const Tuple &a, const Tuple &b,
-                             std::index_sequence<I...>) {
-  return (compare_array(std::get<I>(a), std::get<I>(b)) && ...);
+bool compare_results(const Tuple &a, const Tuple &b,
+                     std::index_sequence<I...>) {
+  return (compare(std::get<I>(a), std::get<I>(b)) && ...);
 }
 
 template <typename Base, typename... ParamTys> class LoopBenchHelper {
@@ -49,12 +57,17 @@ public:
         [&](auto &...args) {
           (
               [&] {
-                // TODO: Support scalar values (check the arg is a pointer).
-                using Ty = std::remove_reference_t<decltype(*args)>;
-                args = new Ty[ITERATIONS];
-                // TODO: Handle random float values better than casting an int.
-                for (unsigned i = 0; i < ITERATIONS; ++i)
-                  args[i] = static_cast<Ty>(dist(rng));
+                using ArgTy = std::remove_reference_t<decltype(args)>;
+                if constexpr (!std::is_pointer_v<ArgTy>) {
+                  args = static_cast<ArgTy>(dist(rng)); // Random scalar arg.
+                } else {
+                  using Ty = std::remove_pointer_t<ArgTy>;
+                  args = new Ty[ITERATIONS];
+                  // TODO: Handle random float values better than casting an
+                  // int.
+                  for (unsigned i = 0; i < ITERATIONS; ++i)
+                    args[i] = static_cast<Ty>(dist(rng));
+                }
               }(),
               ...);
         },
@@ -62,7 +75,7 @@ public:
   }
 
   // Mark all parameters with DoNotOptimize.
-  __attribute__((always_inline)) void do_no_optimize() {
+  __attribute__((always_inline)) void do_not_optimize() {
     std::apply([](auto &&...args) { ((benchmark::DoNotOptimize(args)), ...); },
                Params);
     benchmark::ClobberMemory();
@@ -70,24 +83,34 @@ public:
 
   // Run the vectorized loop.
   auto run_autovec() {
-    do_no_optimize();
+    do_not_optimize();
     return std::apply(Base::autovec, Params);
   }
 
   // Run the scalar loop.
   auto run_novec() {
-    do_no_optimize();
+    do_not_optimize();
     return std::apply(Base::novec, Params);
   }
 
   // Verify two instances of have the same results.
   static bool verify_same(const LoopBenchHelper &A, const LoopBenchHelper &B) {
-    return compare_tuple_of_arrays(A.Params, B.Params,
-                                   std::index_sequence_for<ParamTys...>{});
+    return compare_results(A.Params, B.Params,
+                           std::index_sequence_for<ParamTys...>{});
   }
 
   ~LoopBenchHelper() {
-    std::apply([](auto &&...args) { ((delete[] args), ...); }, Params);
+    std::apply(
+        [](auto &&...args) {
+          (
+              [&] {
+                using ArgTy = std::remove_reference_t<decltype(args)>;
+                if constexpr (std::is_pointer_v<ArgTy>)
+                  delete[] args;
+              }(),
+              ...);
+        },
+        Params);
   }
 };
 
