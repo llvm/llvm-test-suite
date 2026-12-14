@@ -89,9 +89,9 @@ public:
               }
             } else {
               using Ty = std::remove_pointer_t<ArgTy>;
-              arg = new Ty[ITERATIONS];
+              arg = new Ty[Iterations];
               // FIXME: Handle random float values better than casting an int.
-              for (unsigned i = 0; i < ITERATIONS; ++i)
+              for (unsigned i = 0; i < Iterations; ++i)
                 arg[i] = static_cast<Ty>(dist(rng));
             }
           }(),
