@@ -205,7 +205,7 @@ benchmark_loop(benchmark::State &state, size_t iterations,
 
 /// Adds \p name as a benchmark case for type \p ty. Variadic arguments specify
 /// values for scalar arguments (in order of the function declaration). Not
-/// specifying scalar arguments will default to a random value.
+/// specifying scalar arguments will default them to a random values.
 #define BENCHMARK_CASE(name, ty, ...)                                          \
   void BENCHMARK_##name##_autovec_##ty(benchmark::State &state) {              \
     benchmark_loop<name<ty>, /*EnableVec=*/true>(                              \
