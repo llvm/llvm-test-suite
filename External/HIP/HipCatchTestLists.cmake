@@ -233,3 +233,19 @@ declare_catch_test_dir(unit kernel
     hipTestMemKernel.cc
     hipTestUserSgprIncrease.cc
 )
+
+# Block-level synchronization builtins: __syncthreads, _and, _count, _or.
+# The _Negative_Parameters_RTC cases compile the source strings in the
+# *_negative_kernels_rtc.hh headers with hiprtc. The three
+# *_negative_kernels.cc files are currently unused, not tests: upstream only
+# copies them for compileAndCaptureOutput.py tests that are commented out.
+# Upstream config/configs/unit/syncthreads.yaml disables nothing for amd_linux.
+declare_catch_test_dir(unit syncthreads
+  SOURCES
+    __syncthreads.cc
+    __syncthreads_and.cc
+    __syncthreads_count.cc
+    __syncthreads_or.cc
+  LINK_LIBS
+    hiprtc
+)

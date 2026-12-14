@@ -809,6 +809,18 @@ External/HIP/catch/
 │   │   ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
 │   │   ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
 │   │   └── *.hh                            # 25 shared headers
+│   ├── syncthreads/        # __syncthreads, _and, _count, _or
+│   │   ├── __syncthreads.cc
+│   │   ├── __syncthreads_and.cc
+│   │   ├── __syncthreads_and_negative_kernels.cc    # currently unused, not a test
+│   │   ├── __syncthreads_and_negative_kernels_rtc.hh
+│   │   ├── __syncthreads_count.cc
+│   │   ├── __syncthreads_count_negative_kernels.cc  # currently unused, not a test
+│   │   ├── __syncthreads_count_negative_kernels_rtc.hh
+│   │   ├── __syncthreads_or.cc
+│   │   ├── __syncthreads_or_negative_kernels.cc     # currently unused, not a test
+│   │   ├── __syncthreads_or_negative_kernels_rtc.hh
+│   │   └── syncthreads_common.hh
 │   └── vector_types/       # Header used by deviceLib vector-type tests
 │       └── vector_types_common.hh
 ├── include/                # Common test headers
