@@ -93,9 +93,9 @@ def _executeScript(context, script, scriptBaseName):
         context.result_output += "\n" + out
         context.result_output += "\n" + err
 
-    logging.info(out)
-    logging.info(err)
     if exitCode != 0:
+        logging.info(out)
+        logging.info(err)
         logging.info("ExitCode: %s" % exitCode)
     return (out, err, exitCode, timeoutInfo)
 
