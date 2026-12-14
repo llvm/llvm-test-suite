@@ -91,15 +91,15 @@ DEF_CSA_LOOP(
     EXIT_BLOCK({ return ResultA ^ ResultB ^ ResultC; }));
 
 // Add benchmarks with and without auto-vectorization
-#define ADD_BENCHMARK(ty)                                                      \
-  BENCHMARK_CASE(single_csa_only, ty)                                          \
-  BENCHMARK_CASE(multi_csa_only, ty)                                           \
-  BENCHMARK_CASE(csa_with_in_loop_arith, ty)                                   \
-  BENCHMARK_CASE(single_csa_cond_load, ty)                                     \
-  BENCHMARK_CASE(single_csa_nested_cond_load, ty)                              \
-  BENCHMARK_CASE(csa_with_cond_arith, ty)                                      \
-  BENCHMARK_CASE(multi_csa_with_cond_arith, ty)
+#define ADD_BENCHMARK(ty, threshold)                                           \
+  BENCHMARK_CASE(single_csa_only, ty, threshold)                               \
+  BENCHMARK_CASE(multi_csa_only, ty, threshold)                                \
+  BENCHMARK_CASE(csa_with_in_loop_arith, ty, threshold)                        \
+  BENCHMARK_CASE(single_csa_cond_load, ty, threshold)                          \
+  BENCHMARK_CASE(single_csa_nested_cond_load, ty, threshold)                   \
+  BENCHMARK_CASE(csa_with_cond_arith, ty, threshold)                           \
+  BENCHMARK_CASE(multi_csa_with_cond_arith, ty, threshold)
 
-ADD_BENCHMARK(int32_t);
-ADD_BENCHMARK(uint8_t);
-ADD_BENCHMARK(int64_t);
+ADD_BENCHMARK(int32_t, 75);
+ADD_BENCHMARK(uint8_t, 90);
+ADD_BENCHMARK(int64_t, 60);
