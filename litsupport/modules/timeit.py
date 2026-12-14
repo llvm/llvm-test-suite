@@ -11,10 +11,10 @@ def _mutateCommandLine(context, commandline):
     config = context.config
     cmd = shellcommand.parse(commandline)
 
-    if config.user_mode_emulation:
-        # user_mode_emulation should be true if tests are being run via
-        # user-mode emulation (e.g. Qemu) and thus the host version of timeit
-        # should be used.
+    if config.user_mode_emulation and not config.timeit_inside_run_under:
+        # The run-under command is an emulator that runs on the host, and
+        # timeit wraps it, so it is a host binary. Inside the run-under command,
+        # timeit-target runs wherever the benchmark does.
         timeit_name = "timeit"
     else:
         timeit_name = "timeit-target"

@@ -351,6 +351,19 @@ if(TARGET_OS STREQUAL "Windows")
   set(FP_IGNOREWHITESPACE ON)
 endif()
 
+# Determine where timeit instrumentation happens relative to RUN_UNDER.
+# By default, timeit wraps the run-under command, as in:
+# `timeit(run_under(benchmark))`. When enabled, the two are swapped, and
+# timeit-target is used instead: `run_under(timeit-target(benchmark))`, allowing
+# timeit to measure the benchmarked process, rather than the run-under wrapper.
+set (TEST_SUITE_TIMEIT_INSIDE_RUN_UNDER NO CACHE BOOL
+    "Run timeit under RUN_UNDER instead of around it.")
+if (TEST_SUITE_TIMEIT_INSIDE_RUN_UNDER)
+  set(TEST_SUITE_TIMEIT_INSIDE_RUN_UNDER "True")
+else()
+  set(TEST_SUITE_TIMEIT_INSIDE_RUN_UNDER "False")
+endif()
+
 # Shortcut for the path to the fpcmp executable
 set(FPCMP fpcmp-target)
 if (TEST_SUITE_USER_MODE_EMULATION)
@@ -469,10 +482,15 @@ list(APPEND LIT_MODULES hash)
 if(TEST_SUITE_COLLECT_COMPILE_TIME)
   list(APPEND LIT_MODULES compiletime)
 endif()
+if(TEST_SUITE_TIMEIT_INSIDE_RUN_UNDER)
+  list(APPEND LIT_MODULES timeit)
+endif()
 if(TEST_SUITE_RUN_UNDER)
   list(APPEND LIT_MODULES run_under)
 endif()
-list(APPEND LIT_MODULES timeit)
+if(NOT TEST_SUITE_TIMEIT_INSIDE_RUN_UNDER)
+  list(APPEND LIT_MODULES timeit)
+endif()
 if(TEST_SUITE_PROFILE_GENERATE)
   list(APPEND LIT_MODULES profilegen)
 endif()
