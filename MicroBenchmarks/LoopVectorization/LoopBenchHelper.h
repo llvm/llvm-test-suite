@@ -9,94 +9,100 @@
 // This file contains some helpers for defining vectorizer benchmarks with a
 // varying number of randomly initialized array parameters.
 
-#define _Args(...) __VA_ARGS__
-#define _STRIP_PARENS(X) X
-#define STRIP_PARENS(X) _STRIP_PARENS(_Args X)
-
-template <typename T> bool compare(T *A, T *B, size_t iterations) {
-  for (unsigned i = 0; i < iterations; i++) {
-    if (A[i] != B[i]) {
-      std::cerr << "array mismatch A[" << i << "] != B[" << i << "] (" << +A[i]
-                << " != " << +B[i] << ")\n";
-      return false;
-    }
-  }
-  return true;
-}
-
-template <typename T> bool compare(T A, T B, size_t) {
-  if (A != B) {
-    std::cerr << "scalar mismatch (" << +A << " != " << +B << ")\n";
-    return false;
-  }
-  return true;
-}
-
-template <class Tuple, std::size_t... I>
-bool compare_results(const Tuple &a, const Tuple &b, size_t iterations,
-                     std::index_sequence<I...>) {
-  return (compare(std::get<I>(a), std::get<I>(b), iterations) && ...);
-}
-
 template <typename T>
 using remove_cvref_t = std::remove_cv_t<std::remove_reference_t<T>>;
 
+/// Represents an array argument to a benchmark.
+template <typename T> struct Array {
+  using Ty = T;
+  std::vector<T> Data;
+  static constexpr bool is_scalar = false;
+
+  operator T *() { return Data.data(); }
+
+  bool operator==(const Array &other) const {
+    assert(Data.size() == other.Data.size() && "Array size mismatch!");
+    for (unsigned i = 0; i < Data.size(); i++) {
+      if (Data[i] != other.Data[i]) {
+        std::cerr << "array mismatch A[" << i << "] != B[" << i << "] ("
+                  << +Data[i] << " != " << +other.Data[i] << ")\n";
+        return false;
+      }
+    }
+    return true;
+  }
+};
+
+// Represents a scalar argument to a benchmark.
+template <typename T> struct Scalar {
+  using Ty = T;
+  static constexpr bool is_scalar = true;
+  T Data;
+
+  operator T() const { return Data; }
+
+  bool operator==(const Scalar &other) const {
+    if (Data != other.Data) {
+      std::cerr << "scalar mismatch (" << +Data << " != " << +other.Data
+                << ")\n";
+      return false;
+    }
+    return true;
+  }
+};
+
 template <size_t I, typename Tuple, size_t... Js>
-constexpr size_t index_without_pointers_impl(std::index_sequence<Js...>) {
-  return I - (size_t{0} + ... +
-              (std::is_pointer_v<
-                   remove_cvref_t<typename std::tuple_element<Js, Tuple>::type>>
-                   ? 1u
-                   : 0u));
+constexpr size_t scalar_index_impl(std::index_sequence<Js...>) {
+  return I - (size_t{0} + ... + !std::tuple_element_t<Js, Tuple>::is_scalar);
 }
 
-/// Get the index of \p I in \p Tuple, ignoring any preceding pointer fields.
+/// The index of \p I in \p Tuple with all Array fields removed.
 template <size_t I, typename Tuple>
-constexpr size_t index_without_pointers_v =
-    index_without_pointers_impl<I, Tuple>(std::make_index_sequence<I>{});
+constexpr size_t scalar_index_v =
+    scalar_index_impl<I, Tuple>(std::make_index_sequence<I>{});
 
 template <typename Base, typename... ParamTys> class LoopBenchHelper {
-  using ParamsTuple = std::tuple<ParamTys...>;
+  template <typename T, typename BareT = remove_cvref_t<T>>
+  using BenchParamT =
+      std::conditional_t<std::is_pointer_v<BareT>,
+                         Array<std::remove_pointer_t<BareT>>, Scalar<T>>;
+  using ParamsTuple = std::tuple<BenchParamT<ParamTys>...>;
+  using ParamsIdxs = std::index_sequence_for<ParamTys...>;
+
   ParamsTuple Params;
   size_t Iterations;
 
 public:
-  LoopBenchHelper(const LoopBenchHelper &) = delete;
-  LoopBenchHelper &operator=(const LoopBenchHelper &) = delete;
-
   template <typename... ScalarArgs>
   LoopBenchHelper(size_t Iterations, std::tuple<ScalarArgs...> scalar_args)
       : Iterations(Iterations) {
     std::mt19937 rng(12345);
     // TODO: Come up with a range based on the array type (Ty below).
     std::uniform_int_distribution<int> dist(0, 100);
-    // Allocate parameters and init to random (seeded) values.
-    [&]<std::size_t... Index>(std::index_sequence<Index...>) {
+    // Initialize benchmark parameters.
+    [&]<std::size_t... idx>(std::index_sequence<idx...>) {
       (
           [&] {
-            auto &arg = std::get<Index>(Params);
-            using ArgTy = remove_cvref_t<decltype(arg)>;
-            if constexpr (!std::is_pointer_v<ArgTy>) {
-              constexpr size_t scalar_index =
-                  index_without_pointers_v<Index, ParamsTuple>;
-              if constexpr (scalar_index <
-                            std::tuple_size_v<decltype(scalar_args)>) {
+            auto &arg = std::get<idx>(Params);
+            using Arg = remove_cvref_t<decltype(arg)>;
+            if constexpr (Arg::is_scalar) {
+              constexpr size_t scalar_idx = scalar_index_v<idx, ParamsTuple>;
+              if constexpr (scalar_idx < sizeof...(ScalarArgs)) {
                 // Set scalar argument to a value from the scalar_args tuple.
-                arg = std::get<scalar_index>(scalar_args);
+                arg.Data = std::get<scalar_idx>(scalar_args);
               } else {
                 // No value provided; use a random scalar arg.
-                arg = static_cast<ArgTy>(dist(rng));
+                arg.Data = static_cast<Arg::Ty>(dist(rng));
               }
             } else {
-              using Ty = std::remove_pointer_t<ArgTy>;
-              arg = new Ty[Iterations];
-              // FIXME: Handle random float values better than casting an int.
-              for (unsigned i = 0; i < Iterations; ++i)
-                arg[i] = static_cast<Ty>(dist(rng));
+              // Initialize random array.
+              arg.Data.resize(Iterations);
+              for (auto &arg : arg.Data)
+                arg = static_cast<Arg::Ty>(dist(rng));
             }
           }(),
           ...);
-    }(std::make_index_sequence<std::tuple_size_v<ParamsTuple>>{});
+    }(ParamsIdxs{});
   }
 
   // Mark all parameters with DoNotOptimize.
@@ -118,25 +124,11 @@ public:
     return std::apply(Base::novec, Params);
   }
 
-  // Verify two instances of have the same results.
-  static bool verify_same(const LoopBenchHelper &A, const LoopBenchHelper &B) {
-    return A.Iterations == B.Iterations &&
-           compare_results(A.Params, B.Params, A.Iterations,
-                           std::index_sequence_for<ParamTys...>{});
+  bool operator==(const LoopBenchHelper &Other) const {
+    return Iterations == Other.Iterations && Params == Other.Params;
   }
-
-  ~LoopBenchHelper() {
-    std::apply(
-        [](auto &&...args) {
-          (
-              [&] {
-                using ArgTy = remove_cvref_t<decltype(args)>;
-                if constexpr (std::is_pointer_v<ArgTy>)
-                  delete[] args;
-              }(),
-              ...);
-        },
-        Params);
+  bool operator!=(const LoopBenchHelper &Other) const {
+    return !(*this == Other);
   }
 };
 
@@ -152,9 +144,7 @@ benchmark_loop(benchmark::State &state, size_t iterations,
   if (EnableVec) {
     Bench NoVec(iterations, scalar_args);
     if constexpr (!std::is_void_v<decltype(NoVec.run_novec())>) {
-      auto ResultAutoVec = Loop.run_autovec();
-      auto ResultNoVec = NoVec.run_novec();
-      if (ResultAutoVec != ResultNoVec) {
+      if (Loop.run_autovec() != NoVec.run_novec()) {
         std::cerr << "ERROR: autovec return different to scalar loop!\n";
         exit(1);
       }
@@ -163,7 +153,7 @@ benchmark_loop(benchmark::State &state, size_t iterations,
       NoVec.run_novec();
     }
 
-    if (!Bench::verify_same(Loop, NoVec)) {
+    if (Loop != NoVec) {
       std::cerr << "ERROR: autovec result different to scalar loop!\n";
       exit(1);
     }
@@ -177,6 +167,10 @@ benchmark_loop(benchmark::State &state, size_t iterations,
       Loop.run_novec();
   }
 }
+
+#define _Args(...) __VA_ARGS__
+#define _STRIP_PARENS(X) X
+#define STRIP_PARENS(X) _STRIP_PARENS(_Args X)
 
 #define INIT_BLOCK
 #define EXIT_BLOCK
