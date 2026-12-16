@@ -104,6 +104,8 @@ declare_catch_test_dir(unit launchBounds
 # is registered only when a compile probe confirms host/device integral __half
 # assignment support; older HIP headers declare that operator device-only.
 #
+# This port targets ROCm 10.x; some tests may not build or pass on older releases.
+#
 # Omitted from this port:
 #   hipTestDeviceSymbol.cc is a host symbol-API test.
 #   hip_test_make_type.cc has only Unit_Test_makechar_functionality, which
