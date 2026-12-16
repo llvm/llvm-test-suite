@@ -68,14 +68,11 @@ template <typename Base, typename... ParamTys> class LoopBenchHelper {
                          Array<std::remove_pointer_t<BareT>>, Scalar<T>>;
   using ParamsTuple = std::tuple<BenchParamT<ParamTys>...>;
   using ParamsIdxs = std::index_sequence_for<ParamTys...>;
-
   ParamsTuple Params;
-  size_t Iterations;
 
 public:
   template <typename... ScalarArgs>
-  LoopBenchHelper(size_t Iterations, std::tuple<ScalarArgs...> scalar_args)
-      : Iterations(Iterations) {
+  LoopBenchHelper(std::tuple<ScalarArgs...> scalar_args) {
     std::mt19937 rng(12345);
     // TODO: Come up with a range based on the array type (Ty below).
     std::uniform_int_distribution<int> dist(0, 100);
@@ -96,7 +93,7 @@ public:
               }
             } else {
               // Initialize random array.
-              arg.Data.resize(Iterations);
+              arg.Data.resize(Base::Iterations);
               for (auto &arg : arg.Data)
                 arg = static_cast<Arg::Ty>(dist(rng));
             }
@@ -125,7 +122,7 @@ public:
   }
 
   bool operator==(const LoopBenchHelper &Other) const {
-    return Iterations == Other.Iterations && Params == Other.Params;
+    return Params == Other.Params;
   }
   bool operator!=(const LoopBenchHelper &Other) const {
     return !(*this == Other);
@@ -135,14 +132,13 @@ public:
 // Benchmark (and verify) a loop.
 template <typename Bench, bool EnableVec, typename... ScalarArgs>
 void __attribute__((always_inline))
-benchmark_loop(benchmark::State &state, size_t iterations,
-               std::tuple<ScalarArgs...> scalar_args) {
-  Bench Loop(iterations, scalar_args);
+benchmark_loop(benchmark::State &state, std::tuple<ScalarArgs...> scalar_args) {
+  Bench Loop(scalar_args);
 
 #ifdef BENCH_AND_VERIFY
   // Verify the vectorized and un-vectorized versions produce the same results.
   if (EnableVec) {
-    Bench NoVec(iterations, scalar_args);
+    Bench NoVec(scalar_args);
     if constexpr (!std::is_void_v<decltype(NoVec.run_novec())>) {
       if (Loop.run_autovec() != NoVec.run_novec()) {
         std::cerr << "ERROR: autovec return different to scalar loop!\n";
@@ -177,9 +173,11 @@ benchmark_loop(benchmark::State &state, size_t iterations,
 #define RET_VOID ({ return; })
 
 #define DEF_LOOP_BENCH(name, paramTys, args, init, loop, exit)                 \
-  template <typename T>                                                        \
-  struct name : public LoopBenchHelper<name<T>, STRIP_PARENS(paramTys)> {      \
-    using LoopBenchHelper<name<T>, STRIP_PARENS(paramTys)>::LoopBenchHelper;   \
+  template <size_t N, typename T>                                              \
+  struct name : public LoopBenchHelper<name<N, T>, STRIP_PARENS(paramTys)> {   \
+    static constexpr size_t Iterations = N;                                    \
+    using LoopBenchHelper<name<N, T>,                                          \
+                          STRIP_PARENS(paramTys)>::LoopBenchHelper;            \
     static __attribute__((noinline)) auto autovec args {                       \
       STRIP_PARENS(init);                                                      \
       STRIP_PARENS(loop);                                                      \
@@ -193,22 +191,22 @@ benchmark_loop(benchmark::State &state, size_t iterations,
     }                                                                          \
   }
 
-#ifndef ITERATIONS
-#define ITERATIONS 100000
-#endif
-
 /// Adds \p name as a benchmark case for type \p ty. Variadic arguments specify
 /// values for scalar arguments (in order of the function declaration). Not
 /// specifying scalar arguments will default them to a random values.
-#define BENCHMARK_CASE(name, ty, ...)                                          \
+#define BENCHMARK_CASE_WITH_TC(name, ty, trip_count, ...)                      \
   void BENCHMARK_##name##_autovec_##ty(benchmark::State &state) {              \
-    benchmark_loop<name<ty>, /*EnableVec=*/true>(                              \
-        state, ITERATIONS, std::make_tuple(__VA_ARGS__));                      \
+    benchmark_loop<name<trip_count, ty>, /*EnableVec=*/true>(                  \
+        state, std::make_tuple(__VA_ARGS__));                                  \
   }                                                                            \
   BENCHMARK(BENCHMARK_##name##_autovec_##ty)->Unit(benchmark::kNanosecond);    \
                                                                                \
   void BENCHMARK_##name##_novec_##ty(benchmark::State &state) {                \
-    benchmark_loop<name<ty>, /*EnableVec=*/false>(                             \
-        state, ITERATIONS, std::make_tuple(__VA_ARGS__));                      \
+    benchmark_loop<name<trip_count, ty>, /*EnableVec=*/false>(                 \
+        state, std::make_tuple(__VA_ARGS__));                                  \
   }                                                                            \
   BENCHMARK(BENCHMARK_##name##_novec_##ty)->Unit(benchmark::kNanosecond);
+
+#define DEFAULT_TRIP_COUNT 100000
+#define BENCHMARK_CASE(name, ty, ...)                                          \
+  BENCHMARK_CASE_WITH_TC(name, ty, DEFAULT_TRIP_COUNT)

@@ -1,7 +1,5 @@
 /* ============= Benchmark setup ============= */
 
-#define ITERATIONS 100000
-
 #include "./LoopBenchHelper.h"
 
 #define DEF_COMPRESS_LOOP(name, paramTys, args, init, loop, ret)               \
@@ -16,14 +14,14 @@
 /* ============= Define Benchmarks ============= */
 
 DEF_SIMPLE_COMPRESS(compress_patterns_single_compress,
-                    (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                    (for (unsigned i = 0; i < Iterations; ++i) {
                       if (Cmp[i])
                         Dst[Idx++] = Src[i];
                     }),
                     RET_VOID);
 
 DEF_SIMPLE_COMPRESS(compress_patterns_single_expand,
-                    (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                    (for (unsigned i = 0; i < Iterations; ++i) {
                       if (Cmp[i])
                         Dst[i] = Src[Idx++];
                     }),
@@ -35,7 +33,7 @@ DEF_COMPRESS_LOOP(compress_patterns_nested_compress,
                   (T *__restrict__ Src, T *__restrict__ Dst,
                    T *__restrict__ CmpA, T *__restrict__ CmpB),
                   INIT_BLOCK(uint64_t Idx = 0;),
-                  (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                  (for (unsigned i = 0; i < Iterations; ++i) {
                     if (CmpA[i])
                       if (CmpB[i])
                         Dst[Idx++] = Src[i];
@@ -49,7 +47,7 @@ DEF_COMPRESS_LOOP(compress_patterns_multiple_conditional_inductions,
                    T *__restrict__ DstB, T *__restrict__ CmpA,
                    T *__restrict__ CmpB),
                   INIT_BLOCK(uint64_t IdxA = 0; uint64_t IdxB = 0;),
-                  (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                  (for (unsigned i = 0; i < Iterations; ++i) {
                     if (CmpA[i])
                       DstA[IdxA++] = Src[i];
                     if (CmpB[i])
@@ -64,7 +62,7 @@ DEF_COMPRESS_LOOP(compress_patterns_compress_and_expand_many,
                    const T *__restrict__ src0, const T *__restrict__ src1,
                    const T *__restrict__ aux, const T *__restrict__ cond),
                   INIT_BLOCK(uint64_t idx = 0;),
-                  (for (int i = 0; i < ITERATIONS; i++) {
+                  (for (int i = 0; i < Iterations; i++) {
                     if (cond[i]) {
                       T x = src0[i];  // masked load
                       T y = src1[i];  // masked load
@@ -82,7 +80,7 @@ DEF_COMPRESS_LOOP(compress_patterns_compress_and_expand_many,
                   RET_VOID);
 
 DEF_SIMPLE_COMPRESS(compress_patterns_compress_liveout,
-                    (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                    (for (unsigned i = 0; i < Iterations; ++i) {
                       if (Cmp[i])
                         Dst[Idx++] = Src[i];
                     }),
