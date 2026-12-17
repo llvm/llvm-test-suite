@@ -17,6 +17,9 @@
 # LINK_LIBS names ROCm libraries the directory's tests need, matching the
 # LINKER_LIBS of upstream's CMakeLists.txt, for example hiprtc. Each is linked
 # from the ROCm installation of the variant being built.
+#
+# SOURCE_COMPILE_OPTIONS names extra compiler options for one source, as
+# <source>:<option>. Upstream sets these with set_source_files_properties.
 
 declare_catch_test_dir(unit compiler
   SOURCES
@@ -91,6 +94,117 @@ declare_catch_test_dir(unit launchBounds
     hiprtc
 )
 
+# Device library builtins. Sources and required helper headers are copied
+# unchanged from rocm-systems commit 2dbdf82d08a02bae0b573237b2d67e132cfc7610.
+# Register the common and AMD Linux tests. The four kerDev*.cc helpers build
+# code objects with --cuda-device-only using the configured compiler, flags,
+# GPU architectures, and ROCm variant. deviceAllocation.cc depends on them and
+# runs in catch_tests/deviceAllocation-<variant> so its relative module paths
+# resolve. All allocation cases are enabled. hipTestHalfIntegralAssign_test.cc
+# is registered only when a compile probe confirms host/device integral __half
+# assignment support; older HIP headers declare that operator device-only.
+#
+# This port targets ROCm 10.x; some tests may not build or pass on older releases.
+#
+# Omitted from this port:
+#   hipTestDeviceSymbol.cc is a host symbol-API test.
+#   hip_test_make_type.cc has only Unit_Test_makechar_functionality, which
+#   upstream disables for amd_linux; omit the entirely disabled executable.
+#   DynamicAllocas.cc is not in upstream's TEST_SRC.
+#   AtomicAdd_*.cc, unsafeAtomicAdd_{RTC,Coherent,NonCoherent}.cc,
+#   BuiltIns_fmax.cc, BuiltIns_fmin.cc, fp8_fnuz.cc and fp8_ocp.cc are built
+#   upstream only for gfx90a, gfx942, gfx950 or gfx1200/gfx1201.
+declare_catch_test_dir(unit deviceLib
+  SOURCES
+    deviceAllocation.cc
+    floatMath.cc
+    anyAll.cc
+    ballot.cc
+    clz.cc
+    ffs.cc
+    funnelshift.cc
+    brev.cc
+    popc.cc
+    ldg.cc
+    threadfence_system.cc
+    syncthreadsand.cc
+    syncthreadscount.cc
+    syncthreadsor.cc
+    Atomic_func.cc
+    DoublePrecisionIntrinsics.cc
+    DoublePrecisionMathDevice.cc
+    DoublePrecisionMathHost.cc
+    IntegerIntrinsics.cc
+    SinglePrecisionIntrinsics.cc
+    SinglePrecisionMathDevice.cc
+    SinglePrecisionMathHost.cc
+    SimpleAtomicsTest.cc
+    hipTestAtomicAdd.cc
+    hipStdComplex.cc
+    hipTestClock.cc
+    hip_trig.cc
+    hipDeviceMemcpy.cc
+    hipTestIncludeMath.cc
+    hipTestDotFunctions.cc
+    hipTestNew.cc
+    hipThreadFence.cc
+    hipTestDevice.cc
+    hipTestDeviceLimit.cc
+    hipTestDeviceDouble.cc
+    hipTestHost.cc
+    hadd.cc
+    unsafeAtomicAddDevice.cc
+    mbcnt.cc
+    bitExtract.cc
+    bitInsert.cc
+    floatTM.cc
+    hipMathFunctions.cc
+    hmax_hmin.cc
+    hipBfloat16.cc
+    hipVectorTypesHost.cc
+    hipVectorTypesDevice.cc
+    hipTestHalf.cc
+    hipTestHalfConstexpr.cc
+    hipTestHalfIntegralAssign_test.cc
+    hipTestNativeHalf.cc
+    hipComplex.cc
+    hipTestFMA.cc
+    bfloat16.cc
+    AtomicsWithRandomActiveLanesInWavefront.cc
+    fp16_ops.cc
+    fp8_host.cc
+    fp8_e8m0.cc
+    fp6_ocp.cc
+    fp4_ocp.cc
+    memcpy_async.cc
+    bfloat16_atomic_test.cc
+    fp16_atomic_test.cc
+    ext_ocp_fp6.cc
+    ext_ocp_fp8.cc
+    ext_ocp_fp4.cc
+  EXCLUDE_TESTS
+    # ROCm 10.1/gfx1030: the newer bfloat16 regression sections fail on
+    # mismatched-lane comparisons, min/max signed zero, and high-lane masks.
+    Unit_bf162_basic
+    Unit_bf16_operators_host
+    Unit_bf162_operators_host
+    # ROCm 10.1: host OCP conversions lose signed zero or produce incorrect
+    # NaN/infinity encodings. Re-enable after validating the HIP header fixes.
+    Unit_ocp_fp4_to_halfraw_signed_zero_host
+    Unit_ocp_fp4_to_bfloat16raw_signed_zero_host
+    Unit_ocp_fp6_to_halfraw_signed_zero_host
+    Unit_ext_ocp_fp4_nan_inf_bits_host
+  # Upstream compiles bfloat16.cc with this so __shfl_*_sync is declared.
+  SOURCE_COMPILE_OPTIONS
+    bfloat16.cc:-DHIP_ENABLE_WARP_SYNC_BUILTINS
+    # Match upstream's suppression of OCP host vector ABI warnings.
+    ext_ocp_fp4.cc:-Wno-psabi
+    ext_ocp_fp6.cc:-Wno-psabi
+    ext_ocp_fp8.cc:-Wno-psabi
+  LINK_LIBS
+    hiprtc
+)
+
 # Kernel language features and ABI. Only the compiler files are vendored; the
 # runtime launch API tests (hipConfigureCall, hipSetupArgument,
 # hipExtDynDataPrefetch, hipExtLaunchKernelGGLBasic, hipGridLaunch,
@@ -99,7 +213,7 @@ declare_catch_test_dir(unit launchBounds
 # files, so nothing is excluded here.
 # Upstream also builds hipLaunchParmFunctor.cc with -DKERNEL_ARG_PREFETCH
 # -mllvm -amdgpu-kernarg-preload-count=16 for a kernel-argument preload test;
-# that variant needs per-file compile options, which the lists don't support yet.
+# that additional build of the same source is not registered here.
 declare_catch_test_dir(unit kernel
   SOURCES
     hipAutoThreadIdx.cc
