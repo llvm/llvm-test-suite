@@ -64,29 +64,40 @@ F2008-Tests/
 ## Status
 This has now been validated end-to-end against both gfortran and a real
 `flang` (Homebrew flang 22.1.8, arm64 macOS; re-run with Homebrew flang
-23.1.4 after incorporating RIKEN-RCCS/Fortran_tests PR #3): 177 of the 194
+23.1.4 after incorporating RIKEN-RCCS/Fortran_tests PR #3; re-verified
+2026-12-17 against both a from-source git-main build, commit `83144b1`,
+and Homebrew flang 23.1.7): 178 of the 194
 `_NNN` sources build, run, and produce stable output matching their
-`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 17 are excluded (see the
+`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 16 are excluded (see the
 `list(REMOVE_ITEM ...)` / `if(NOT RIKEN_HAS_REAL128)` lines with comments in
 the affected `CMakeLists.txt`), for the reasons below.
 
-### Confirmed real flang issues (worth an upstream report)
+### Confirmed real flang issues (filed upstream)
 These were re-tested directly against flang, not just inferred from
-gfortran, so these are real findings rather than open questions:
-- `28_constants_003.f90`: link fails with an undefined symbol for
-  `iso_fortran_env`'s `CHARACTER_KINDS` array
-  (`__QMiso_fortran_envECcharacter_kinds`). Looks like a gap in flang's
-  `iso_fortran_env` implementation.
+gfortran, so these are real findings rather than open questions. Both
+are now tracked as llvm-project issues rather than just noted here:
 - `28_bitProcesssing_007.f90`: `MASKL(I, KIND)` with `I` greater than
-  `BIT_SIZE(KIND)` is genuinely non-deterministic across repeated runs of
-  the *same* flang-built binary (verified by running it several times in a
-  row - the affected line prints a different garbage value each time).
-  Looks like flang reads uninitialized memory for this out-of-range case.
+  `BIT_SIZE(KIND)` reads uninitialized memory. The printed value is stable
+  across repeated runs *within the same invocation context*, but changes
+  depending on how/where the binary is invoked (a plain shell, this
+  directory vs. the CMake build tree, directly vs. through lit's
+  `timeit-target` wrapper) - re-verified 2026-12-17, where a naive "run it
+  5 times in a row in one shell" check looked stable but running it
+  through lit's wrapper in the actual build tree produced a different
+  garbage value on nearly every invocation (observed e.g. `41328592`,
+  `47275984`, `9297872`, ...). That environment-sensitivity, not just
+  run-to-run variation, is what rules out this being a fixed value to pin
+  in `.reference_output`. Reproduces identically on a from-source git-main
+  build (commit `83144b1`) and Homebrew flang 23.1.7, so it is not fixed
+  upstream yet. Filed as
+  [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579).
 - `35_genericResolution_005.f90`: both gfortran *and* flang reject this as
   an ambiguous generic interface (distinguishing by `ALLOCATABLE`/`POINTER`
   dummy attribute). Since both compilers agree, this looks like a shared
   conformance gap (or the test's expectation of the F2008 C1215 rule is
-  wrong) rather than a flang-specific quirk - worth a closer look either way.
+  wrong) rather than a flang-specific quirk. Filed as
+  [llvm/llvm-project#253580](https://github.com/llvm/llvm-project/issues/253580)
+  to get a definitive reading either way.
 
 ### Platform-specific (not expected to reproduce on Linux)
 - `28_bessel_001.f90`: link fails with undefined symbols `_j0f`/`_j1f`/
@@ -104,6 +115,16 @@ gfortran, so these are real findings rather than open questions:
   (probed once in `Fortran/riken/CMakeLists.txt` via
   `CheckFortranSourceCompiles`), so they build automatically wherever the
   configured compiler does support it.
+
+### Previously reported as a flang issue, now fixed upstream
+- `28_constants_003.f90`: previously, referencing `iso_fortran_env`'s
+  `CHARACTER_KINDS` array failed to link with an undefined symbol for
+  `__QMiso_fortran_envECcharacter_kinds` on flang 23.1.4. Re-verified
+  2026-12-17: links and runs cleanly, printing `character_kinds: OK`
+  (confirmed stable across 10 runs both directly and through lit's
+  `timeit-target` wrapper), on both a from-source git-main build (commit
+  `83144b1`) and Homebrew flang 23.1.7. Fixed upstream somewhere between
+  23.1.4 and 23.1.7; re-enabled in `CMakeLists.txt`.
 
 ### Previously reported as flang issues, now fixed as test bugs
 RIKEN-RCCS/Fortran_tests PR #3 showed that two entries this README used to

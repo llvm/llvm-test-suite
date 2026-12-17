@@ -7,7 +7,7 @@ file(GLOB _sources *.f90)
 list(FILTER _sources EXCLUDE REGEX "_c[0-9]+\\.f90$")
 
 # Excluded for this integration pass:
-list(REMOVE_ITEM _sources ${CMAKE_CURRENT_SOURCE_DIR}/35_genericResolution_005.f90) # confirmed with real flang: both gfortran AND flang reject this as an ambiguous generic interface (distinguishing by ALLOCATABLE vs POINTER dummy attribute); looks like a real, shared conformance gap rather than a compiler quirk - worth a closer look at the F2008 C1215 rule this is meant to exercise
+list(REMOVE_ITEM _sources ${CMAKE_CURRENT_SOURCE_DIR}/35_genericResolution_005.f90) # confirmed with real flang: both gfortran AND flang reject this as an ambiguous generic interface (distinguishing by ALLOCATABLE vs POINTER dummy attribute); looks like a real, shared conformance gap rather than a compiler quirk. Filed as https://github.com/llvm/llvm-project/issues/253580 to get a definitive reading on the F2008 C1215 rule this is meant to exercise
 
 if(_sources)
   set(Source ${_sources})
