@@ -46,8 +46,8 @@ endif()
 llvm_test_run(EXECUTABLE "$<TARGET_FILE:fpcmp-target>" "-a" "0.03" "-r" "0.03" "-i" "%b/test/fpcmp-input1" "%b/test/fpcmp-input2")
 llvm_add_test_for_target(fpcmp-target)
 
-# Check that the compile/link time path-list files read by compiletime.py are
-# written next to the .test file and point at existing timing files.
+# Check that the compile/link time path-list files are written at configure time
+# and properly collected and reported by litsupport/modules/compiletime.py.
 if(TEST_SUITE_COLLECT_COMPILE_TIME AND TEST_SUITE_COMPILE_TIME_LISTS)
   llvm_test_executable_no_test(compile_time_lists ret0.c NO_PGO)
   llvm_test_run(EXECUTABLE ${Python_EXECUTABLE} "%b/test/test_compile_time_lists.py" "%s" "ret0.c.o")

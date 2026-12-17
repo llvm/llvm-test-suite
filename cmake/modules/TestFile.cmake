@@ -120,22 +120,7 @@ function(llvm_test_file_for_target var target)
 endfunction()
 
 # Write the path-list files that litsupport/modules/compiletime.py reads at lit
-# run time when TEST_SUITE_COMPILE_TIME_LISTS is ON, keyed by the .test file so
-# that they survive from the build stage to the run stage:
-#   <name>.test.o.time.list    one <object>.time path per line
-#   <name>.test.link.time.list the <executable>.link.time path
-# With TEST_SUITE_COLLECT_COMPILE_TIME, the top-level CMakeLists.txt wraps
-# compile and link commands in `timeit --summary <file>.time`, so the timing
-# file of such an object is its path with ".time" appended. Objects that are
-# created without the wrappers are listed but have no timing file; they are
-# skipped when the lists are read.
-#
-# Only the objects of `target` itself are listed. Libraries it links against are
-# currently not accounted for.
-#
-# $<JOIN:list,glue> places the glue between adjacent elements, so the glue is
-# repeated once after the closing ">" to terminate the last line. The
-# $<BOOL:...> guard avoids a bare ".time" line for targets without objects.
+# run time.
 function(llvm_test_write_time_lists target)
   if(NOT TEST_SUITE_COLLECT_COMPILE_TIME OR NOT TEST_SUITE_COMPILE_TIME_LISTS)
     return()
