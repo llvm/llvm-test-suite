@@ -68,14 +68,14 @@ void gim_contact_array::merge_contacts(
 	GUINT key = 0;
 
 	push_back(contacts[keycontacts[0].m_value]);
-	GIM_CONTACT * pcontact = &back();
+	GIM_CONTACT_DATA * pcontact = &back();
 
 
 
 	for( i=1;i<keycontacts.size();i++)
 	{
 	    key = keycontacts[i].m_key;
-		const GIM_CONTACT * scontact = &contacts[keycontacts[i].m_value];
+		const GIM_CONTACT_DATA * scontact = &contacts[keycontacts[i].m_value];
 
 		if(last_key ==  key)//same points
 		{
@@ -123,7 +123,7 @@ void gim_contact_array::merge_contacts_unique(const gim_contact_array & contacts
 		return;
 	}
 
-	GIM_CONTACT average_contact = contacts.back();
+	GIM_CONTACT_DATA average_contact = contacts.back();
 
 	for (GUINT i=1;i<contacts.size() ;i++ )
 	{
