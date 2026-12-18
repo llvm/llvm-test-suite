@@ -20,7 +20,7 @@ contains
 
     function func_b(a)
         integer :: func_b
-        integer, pointer, intent(in) :: a
+        integer, pointer :: a
         func_b = a * 2
     end function func_b
 end module mod5

@@ -66,16 +66,16 @@ This has now been validated end-to-end against both gfortran and a real
 `flang` (Homebrew flang 22.1.8, arm64 macOS; re-run with Homebrew flang
 23.1.4 after incorporating RIKEN-RCCS/Fortran_tests PR #3; re-verified
 2026-12-17 against both a from-source git-main build, commit `83144b1`,
-and Homebrew flang 23.1.7): 178 of the 194
+and Homebrew flang 23.1.7): 179 of the 194
 `_NNN` sources build, run, and produce stable output matching their
-`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 16 are excluded (see the
+`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 15 are excluded (see the
 `list(REMOVE_ITEM ...)` / `if(NOT RIKEN_HAS_REAL128)` lines with comments in
 the affected `CMakeLists.txt`), for the reasons below.
 
 ### Confirmed real flang issues (filed upstream)
-These were re-tested directly against flang, not just inferred from
-gfortran, so these are real findings rather than open questions. Both
-are now tracked as llvm-project issues rather than just noted here:
+This was re-tested directly against flang, not just inferred from
+gfortran, so it's a real finding rather than an open question, and is
+now tracked as an llvm-project issue rather than just noted here:
 - `28_bitProcesssing_007.f90`: `MASKL(I, KIND)` with `I` greater than
   `BIT_SIZE(KIND)` reads uninitialized memory. The printed value is stable
   across repeated runs *within the same invocation context*, but changes
@@ -91,13 +91,6 @@ are now tracked as llvm-project issues rather than just noted here:
   build (commit `83144b1`) and Homebrew flang 23.1.7, so it is not fixed
   upstream yet. Filed as
   [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579).
-- `35_genericResolution_005.f90`: both gfortran *and* flang reject this as
-  an ambiguous generic interface (distinguishing by `ALLOCATABLE`/`POINTER`
-  dummy attribute). Since both compilers agree, this looks like a shared
-  conformance gap (or the test's expectation of the F2008 C1215 rule is
-  wrong) rather than a flang-specific quirk. Filed as
-  [llvm/llvm-project#253580](https://github.com/llvm/llvm-project/issues/253580)
-  to get a definitive reading either way.
 
 ### Platform-specific (not expected to reproduce on Linux)
 - `28_bessel_001.f90`: link fails with undefined symbols `_j0f`/`_j1f`/
@@ -127,6 +120,28 @@ are now tracked as llvm-project issues rather than just noted here:
   23.1.4 and 23.1.7; re-enabled in `CMakeLists.txt`.
 
 ### Previously reported as flang issues, now fixed as test bugs
+- `35_genericResolution_005.f90`: previously filed as
+  [llvm/llvm-project#253580](https://github.com/llvm/llvm-project/issues/253580)
+  on the theory that flang and gfortran both rejecting this generic
+  (distinguished only by `ALLOCATABLE` vs. `POINTER`) might be a shared
+  conformance gap. [Comment on that
+  issue](https://github.com/llvm/llvm-project/issues/253580#issuecomment-7821326543)
+  (2026-12-17) identified the actual rule: F2008 12.4.3.4.5 p3 made
+  `ALLOCATABLE`/`POINTER` unconditionally distinguishable as first
+  published, but Interpretation F08/0001 (F2008 Corrigendum 1; see F2023
+  15.4.3.4.5 p3) added "and not the `INTENT(IN)` attribute" - because an
+  `INTENT(IN)` `POINTER` dummy also accepts a non-pointer `TARGET` actual
+  (F2023 15.5.2.8 p2), so `func_b`'s `POINTER, INTENT(IN)` dummy and
+  `func_a`'s `ALLOCATABLE, INTENT(IN)` dummy really can both match the
+  same actual argument. The rejection by flang, gfortran, NAG, and ifx is
+  correct per the corrected text; the test predated Corrigendum 1. Fixed
+  by dropping `INTENT(IN)` from `func_b`'s dummy (making it a plain
+  `POINTER` dummy, which remains distinguishable from `func_a`'s
+  `ALLOCATABLE, INTENT(IN)` under the amended rule); verified to compile
+  and run correctly on a from-source git-main flang build, Homebrew flang
+  23.1.7, and gfortran. Re-enabled in `CMakeLists.txt`. Issue #253580 has
+  been closed.
+
 RIKEN-RCCS/Fortran_tests PR #3 showed that two entries this README used to
 list as "confirmed flang issues" were actually defects in the tests
 themselves:
