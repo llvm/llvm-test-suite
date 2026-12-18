@@ -670,6 +670,11 @@ If a source named in `HipCatchTestLists.cmake` is missing, for example after a s
 1. **Missing includes**: Ensure ROCm headers are accessible
 2. **Architecture mismatch**: Verify `AMDGPU_ARCHS` matches your GPU
 3. **ROCm version mismatch**: Ensure HIP runtime matches compiler version
+4. **HIPRTC reports `-Wgcc-install-dir-libstdcxx`**: Some tests require an empty
+   compilation log. On hosts with multiple GCC installations, `CMAKE_CXX_FLAGS`
+   selects GCC for the build but not for runtime compilation. To select the
+   same installation under lit, configure with
+   `-DTEST_SUITE_RUN_UNDER="/usr/bin/env HIPRTC_COMPILE_OPTIONS_APPEND=--gcc-install-dir=<gcc-install-dir>"`.
 
 ## Architecture
 
@@ -809,21 +814,34 @@ External/HIP/catch/
 │   │   ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
 │   │   ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
 │   │   └── *.hh                            # 25 shared headers
+│   ├── rtc/                # HIP runtime compilation and linking
+│   │   ├── *.cc                            # 29 test files and ChkPtrdiff_t_Exe.cc (child process)
+│   │   ├── RtcFunctions.cpp, RtcUtility.cpp # Compiler-option test helpers
+│   │   ├── RtcConfig.json
+│   │   ├── saxpy.h, shfl.hh
+│   │   └── headers/
 │   └── vector_types/       # Header used by deviceLib vector-type tests
 │       └── vector_types_common.hh
+├── external/picojson/      # JSON parser for RTC compiler options
+│   └── picojson.h
 ├── include/                # Common test headers
 │   ├── hip_array_common.hh
 │   ├── hip_test_checkers.hh
 │   ├── hip_test_common.hh
 │   ├── hip_test_context.hh
+│   ├── hip_test_defgroups.hh
 │   ├── hip_test_features.hh
 │   ├── hip_test_filesystem.hh
 │   ├── hip_test_kernels.hh
 │   ├── hip_test_level.hh
 │   ├── hip_test_params.hh
+│   ├── hip_test_process.hh
+│   ├── hip_test_rtc.hh
 │   ├── cmd_options.hh
+│   ├── kernel_mapping.hh
 │   ├── resource_guards.hh
-│   └── utils.hh
+│   ├── utils.hh
+│   └── warp_common.hh
 └── hipTestMain/            # Test framework main files
     ├── main.cc
     ├── hip_test_context.cc
@@ -837,10 +855,10 @@ The per-directory test lists are in `External/HIP/HipCatchTestLists.cmake`, outs
 **Note**: The `kernels/` directory is not needed for `unit/compiler` tests. These tests define kernels inline using `__global__` functions.
 
 **Provenance**: Everything under `catch/` is copied verbatim from
-`projects/hip-tests` in [ROCm/rocm-systems](https://github.com/ROCm/rocm-systems/tree/develop/projects/hip-tests)
-and is MIT licensed. The sources carry `SPDX-License-Identifier: MIT`; the full text is in
-`catch/LICENSE.txt`, a copy of `projects/hip-tests/LICENSE.md`. Keep these files byte-identical to
-upstream so that re-syncing stays a straight copy.
+`projects/hip-tests` in [ROCm/rocm-systems](https://github.com/ROCm/rocm-systems/tree/develop/projects/hip-tests).
+The HIP tests use the MIT license in `catch/LICENSE.txt`, a copy of `projects/hip-tests/LICENSE.md`.
+The third-party `external/picojson/picojson.h` carries its own BSD license.
+Keep these files byte-identical to upstream so that re-syncing stays a straight copy.
 
 ## References
 

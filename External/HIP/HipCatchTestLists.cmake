@@ -233,3 +233,48 @@ declare_catch_test_dir(unit kernel
     hipTestMemKernel.cc
     hipTestUserSgprIncrease.cc
 )
+
+# Runtime compilation and linking. Match the common and AMD Linux tests in
+# rocm-systems 2dbdf82d08. RtcFunctions.cpp and RtcUtility.cpp support the
+# compiler-option tests; ChkPtrdiff_t_Exe.cc is a child process, not a test.
+# Omit hiprtcProfileRuntimeLink.cc until HIPRTC and COMGR support linking
+# the device profiling runtime (ROCm/rocm-systems#12088, ROCm/llvm-project#4569).
+# Its only case fails with unresolved __llvm_profile_*_gpu on ROCm 10.1.0.
+declare_catch_test_dir(unit rtc
+  SOURCES
+    saxpy.cc
+    warpsize.cc
+    hipRtcFunctional.cc
+    hipStreamCaptureRtc.cc
+    includepath.cc
+    hipRTCDeviceMalloc.cc
+    hiprtcGetLoweredName.cc
+    customOptions.cc
+    hipRtcBfloat16.cc
+    linker.cc
+    shfl.cc
+    shfl_sync.cc
+    rtc_reduce.cc
+    rtc_coop.cc
+    stdheaders.cc
+    hiprtc_MathConstants_HeaderTst.cc
+    hiprtc_VectorTypes_HeaderTst.cc
+    hiprtc_MathFunctions_HeaderTst.cc
+    hiprtc_fp16_HeaderTst.cc
+    hiprtc_TextureTypes_HeaderTst.cc
+    hipRtcComplexHeader.cc
+    hipRtcPtrdiff_t.cc
+    hiprtc_Bitcode_UndefinedFn.cc
+    hiprtc_bfloat16_HeaderTst.cc
+    hiprtc_fp8.cc
+    hipRtcSpirvCompilation.cc
+    hiprtc_fp4.cc
+    hiprtc_fp6.cc
+    hiprtcComplrOptnTesting.cc
+  SOURCE_COMPILE_OPTIONS
+    # This case uses TEST_CASE directly, not HIP_TEST_CASE. Supply the
+    # string literal normally provided by upstream's generated YAML header.
+    "rtc_coop.cc:-DUnit_Rtc_CoopScan=\"Unit_Rtc_CoopScan\""
+  LINK_LIBS
+    hiprtc
+)
