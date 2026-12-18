@@ -1,0 +1,2 @@
+# Preserve the upstream RTC fixture's CRLF endings and mixed indentation.
+catch/unit/rtc/RtcConfig.json -text whitespace=cr-at-eol,-space-before-tab
