@@ -809,8 +809,12 @@ External/HIP/catch/
 │   │   ├── {log,misc,pow,remainder_and_rounding,root,special,trig}_funcs.cc
 │   │   ├── *_negative_kernels.cc           # 23 hiprtc input files, not tests
 │   │   └── *.hh                            # 25 shared headers
-│   └── vector_types/       # Header used by deviceLib vector-type tests
-│       └── vector_types_common.hh
+│   ├── vector_types/       # Header used by deviceLib vector-type tests
+│   │   └── vector_types_common.hh
+│   └── warp/               # Warp shuffle, vote, ballot, match and reduce
+│       ├── hip*.cc, warp_*.cc              # 17 test files
+│       ├── warp_shfl_common.hh
+│       └── warp_vote_common.hh
 ├── include/                # Common test headers
 │   ├── hip_array_common.hh
 │   ├── hip_test_checkers.hh
@@ -822,8 +826,10 @@ External/HIP/catch/
 │   ├── hip_test_level.hh
 │   ├── hip_test_params.hh
 │   ├── cmd_options.hh
+│   ├── cpu_grid.h
 │   ├── resource_guards.hh
-│   └── utils.hh
+│   ├── utils.hh
+│   └── warp_common.hh
 └── hipTestMain/            # Test framework main files
     ├── main.cc
     ├── hip_test_context.cc
