@@ -66,16 +66,30 @@ This has now been validated end-to-end against both gfortran and a real
 `flang` (Homebrew flang 22.1.8, arm64 macOS; re-run with Homebrew flang
 23.1.4 after incorporating RIKEN-RCCS/Fortran_tests PR #3; re-verified
 2026-12-17 against both a from-source git-main build, commit `83144b1`,
-and Homebrew flang 23.1.7): 179 of the 194
+and Homebrew flang 23.1.7): 178 of the 194
 `_NNN` sources build, run, and produce stable output matching their
-`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 15 are excluded (see the
+`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 16 are excluded (see the
 `list(REMOVE_ITEM ...)` / `if(NOT RIKEN_HAS_REAL128)` lines with comments in
 the affected `CMakeLists.txt`), for the reasons below.
 
-### Confirmed real flang gap (filed upstream, left disabled)
-This was re-tested directly against flang, not just inferred from
-gfortran, so it's a real finding rather than an open question, and is
-tracked as an llvm-project issue rather than just noted here:
+### Confirmed real flang gaps (filed upstream, left disabled)
+These were re-tested directly against flang, not just inferred from
+gfortran, so they're real findings rather than open questions, and are
+tracked as llvm-project issues rather than just noted here:
+- `11_dataStmtRelax_002.f90`: the `DATA` statement's implied-DO uses
+  `sind(i*10.0)` in a subscript expression. That's a constant expression
+  under F2008 5.4.7's relaxed DATA-statement rules (its only operands
+  are the implied-DO index and a literal), and gfortran constant-folds
+  it correctly, producing a 37-row ASCII sine curve. flang instead
+  silently no-ops that part of the implied-DO with no diagnostic, so the
+  `DATA` statement never assigns any element to `1` and the program
+  prints nothing but blank lines. The previous `.reference_output` had
+  simply pinned that wrong, blank output as if it were correct - the
+  test was "passing" without checking anything. Disabled rather than
+  rewritten to avoid `sind()` in the `DATA` statement, since doing that
+  would stop exercising the F2008 5.4.7 feature this test exists for.
+  Filed upstream as
+  [llvm/llvm-project#254734](https://github.com/llvm/llvm-project/issues/254734).
 - `28_bitProcesssing_007.f90`: `maskl(i64, int32)` passes `I=60`, which
   is out of range for a 32-bit result (`I` must satisfy
   `0 <= I <= BIT_SIZE(KIND)` per F2023 16.9.132 p3), so the standard
