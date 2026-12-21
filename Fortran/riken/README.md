@@ -44,14 +44,18 @@ test-content edits not present in RIKEN-RCCS/Fortran_tests:
   in PR review" and "Previously reported as flang issues, now fixed as
   test bugs" below.
 
-`_cNNN` sources are currently kept identical to the corresponding files in
-RIKEN-RCCS/Fortran_tests. `_NNN` sources have their `! RUN:`/`! CHECK:`
-lines removed (the expected output lives in `.reference_output` instead),
-so a change to `CHECK` lines in the original repository has to be
-translated into the `.reference_output` file rather than applied as is.
-The `_NNN` sources excluded from the build (see Status below) have only
-their `! RUN:` lines removed; their `! CHECK:` lines are kept as the
-record of the expected output until they are wired up.
+`_NNN` sources have their `! RUN:`/`! CHECK:` lines removed (the expected
+output lives in `.reference_output` instead), so a change to `CHECK`
+lines in the original repository has to be translated into the
+`.reference_output` file rather than applied as is. The `_NNN` sources
+excluded from the build (see Status below) have only their `! RUN:`
+lines removed; their `! CHECK:` lines are kept as the record of the
+expected output until they are wired up.
+
+`_cNNN` sources (negative/error tests - see Naming convention below)
+are not included in this PR at all; see "Error-case (`_cNNN`) tests:
+prior art and future plan" below for why, and for where to get them
+back when someone picks up that work.
 
 ## Directory Structure
 ```
@@ -62,22 +66,27 @@ F2008-Tests/
 │   ├── lit.local.cfg                  # traditional_output/single_source flags
 │   ├── 06_maximumRank_001.f90         # _NNN: normal test case
 │   ├── 06_maximumRank_001.reference_output
-│   ├── 06_maximumRank_c001.f90        # _cNNN: negative/error test case
 │   └── ...
 └── ...
 ```
+(`_cNNN` sources, e.g. `06_maximumRank_c001.f90`, would sit alongside the
+`_NNN` sources above per the naming convention below, but none are
+currently present in this directory tree - see "Error-case (`_cNNN`)
+tests" below.)
 
 ## Naming convention
 - `_NNN` (e.g. `_001.f90`): a normal test that is expected to build and run
   successfully; its expected combined stdout+stderr (plus the process exit
   status, as `exit N`) is recorded in the matching `.reference_output` file.
 - `_cNNN` (e.g. `_c001.f90`): a negative/error test that is expected to fail
-  to compile. **These are currently excluded from the build** (filtered out
-  in each directory's `CMakeLists.txt` via
-  `list(FILTER _sources EXCLUDE REGEX "_c[0-9]+\\.f90$")`), because
-  `llvm_singlesource()` only supports build-and-run tests. See
-  "Error-case (`_cNNN`) tests: prior art and future plan" below for how this
-  should be wired up when someone picks it up.
+  to compile. **None of these 221 sources are included in this PR** (not
+  just excluded from the build, as `_NNN` sources are when needed - the
+  files themselves aren't here), because `llvm_singlesource()` only
+  supports build-and-run tests, so they'd do nothing but add to the diff
+  while contributing no coverage. See "Error-case (`_cNNN`) tests: prior
+  art and future plan" below for how this should be wired up (and the
+  files brought back from RIKEN-RCCS/Fortran_tests) when someone picks
+  it up.
 
 ## Status
 This has now been validated end-to-end against both gfortran and a real
@@ -243,9 +252,10 @@ integration had already stripped, so nothing needed to change here.
 - `28_addModProc_001.f90`: asserts the text of `COMPILER_OPTIONS()` /
   `COMPILER_VERSION()`, which is inherently tied to the exact compiler
   invocation used to build it and isn't a portable, pinnable expectation.
-- `_cNNN` sources (221 files): negative/error tests expecting a compile-time
-  diagnostic; `llvm_singlesource()` only supports build-and-run tests (see
-  the Naming convention section above, and the dedicated section below).
+- `_cNNN` sources (221 files, not included in this PR at all): negative/
+  error tests expecting a compile-time diagnostic; `llvm_singlesource()`
+  only supports build-and-run tests (see the Naming convention section
+  above, and the dedicated section below).
 
 Separately, `27_stopExt`'s `CMakeLists.txt` conditionally adds
 `-fno-backtrace` (only for `CMAKE_Fortran_COMPILER_ID STREQUAL "GNU"`)
@@ -283,6 +293,18 @@ flang, not empty. The `.reference_output` now reflects the real, verified
 flang output.
 
 ### Error-case (`_cNNN`) tests: prior art and future plan
+Per review feedback on llvm/llvm-test-suite#471 (the 221 `_cNNN` sources
+were adding a third of that PR's diff while being completely inert -
+`llvm_singlesource()` never builds them, so they contributed no
+coverage), this PR doesn't carry the `_cNNN` source files at all; they
+aren't just build-excluded the way some `_NNN` sources are. They're
+still available at commit `7acf3bb` of RIKEN-RCCS/Fortran_tests (with
+RIKEN-RCCS/Fortran_tests#3's fixes layered on top, per the Origin
+section above) whenever someone picks this up - a per-file flang/
+gfortran compile-result breakdown from that review is also worth
+starting from (see the PR's review comments) rather than redoing that
+analysis from scratch.
+
 Before designing a "compile is expected to fail" helper for the 221 `_cNNN`
 sources, it's worth looking at how `Fortran/gfortran` itself resolved the
 exact same question when it was first integrated -
