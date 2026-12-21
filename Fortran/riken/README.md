@@ -72,25 +72,28 @@ and Homebrew flang 23.1.7): 179 of the 194
 `list(REMOVE_ITEM ...)` / `if(NOT RIKEN_HAS_REAL128)` lines with comments in
 the affected `CMakeLists.txt`), for the reasons below.
 
-### Confirmed real flang issues (filed upstream)
+### Confirmed real flang gap (filed upstream, left disabled)
 This was re-tested directly against flang, not just inferred from
 gfortran, so it's a real finding rather than an open question, and is
-now tracked as an llvm-project issue rather than just noted here:
-- `28_bitProcesssing_007.f90`: `MASKL(I, KIND)` with `I` greater than
-  `BIT_SIZE(KIND)` reads uninitialized memory. The printed value is stable
-  across repeated runs *within the same invocation context*, but changes
-  depending on how/where the binary is invoked (a plain shell, this
-  directory vs. the CMake build tree, directly vs. through lit's
-  `timeit-target` wrapper) - re-verified 2026-12-17, where a naive "run it
-  5 times in a row in one shell" check looked stable but running it
-  through lit's wrapper in the actual build tree produced a different
-  garbage value on nearly every invocation (observed e.g. `41328592`,
-  `47275984`, `9297872`, ...). That environment-sensitivity, not just
-  run-to-run variation, is what rules out this being a fixed value to pin
-  in `.reference_output`. Reproduces identically on a from-source git-main
-  build (commit `83144b1`) and Homebrew flang 23.1.7, so it is not fixed
-  upstream yet. Filed as
-  [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579).
+tracked as an llvm-project issue rather than just noted here:
+- `28_bitProcesssing_007.f90`: `maskl(i64, int32)` passes `I=60`, which
+  is out of range for a 32-bit result (`I` must satisfy
+  `0 <= I <= BIT_SIZE(KIND)` per F2023 16.9.132 p3), so the standard
+  does not define the result. The printed value was first reported here
+  as "flang reads uninitialized memory" (it's stable within one
+  invocation context but changes depending on how/where the binary is
+  run - a plain shell, this CMake build tree, or lit's `timeit-target`
+  wrapper - e.g. `41328592`, `47275984`, `9297872`, ...), but
+  [a maintainer comment on the
+  issue](https://github.com/llvm/llvm-project/issues/253579#issuecomment-7838902503)
+  identified the real mechanism: flang lowers the out-of-range shift to
+  LLVM IR that LLVM treats as poison, rather than diagnosing the invalid
+  constant the way gfortran/ifx/nagfor do. That lack of a diagnostic is
+  a genuine flang gap and stays tracked as
+  [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579)
+  (left open as a larger diagnostics issue), but per that same comment
+  this test has been disabled here as the interim fix rather than left
+  enabled with a relaxed/pinned `.reference_output`.
 
 ### Platform-specific (not expected to reproduce on Linux)
 - `28_bessel_001.f90`: link fails with undefined symbols `_j0f`/`_j1f`/
