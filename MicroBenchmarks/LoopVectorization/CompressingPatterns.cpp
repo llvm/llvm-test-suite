@@ -90,7 +90,7 @@ DEF_SIMPLE_COMPRESS(compress_patterns_compress_liveout,
 DEF_COMPRESS_LOOP(compress_patterns_compress_may_alias,
                   /*arrayTys=*/(T *, T *, T *),
                   /*params=*/(T *Src, T *Dst, T *Cmp), INIT_BLOCK(int Idx = 0;),
-                  (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                  (for (unsigned i = 0; i < Iterations; ++i) {
                     if (Cmp[i])
                       Dst[Idx++] = Src[i];
                   }),
@@ -100,7 +100,7 @@ DEF_COMPRESS_LOOP(
     compress_patterns_pointer_induction,
     /*arrayTys=*/(T *, T *, T *),
     /*params=*/(T *__restrict__ Src, T *__restrict__ Dst, T *__restrict__ Cmp),
-    INIT_BLOCK(), (for (unsigned i = 0; i < ITERATIONS; ++i) {
+    INIT_BLOCK(), (for (unsigned i = 0; i < Iterations; ++i) {
       if (Cmp[i])
         *Dst++ = Src[i];
     }),
@@ -110,7 +110,7 @@ DEF_COMPRESS_LOOP(
 DEF_COMPRESS_LOOP(compress_patterns_pointer_induction_may_alias,
                   /*arrayTys=*/(T *, T *, T *),
                   /*params=*/(T *Src, T *Dst, T *Cmp), INIT_BLOCK(),
-                  (for (unsigned i = 0; i < ITERATIONS; ++i) {
+                  (for (unsigned i = 0; i < Iterations; ++i) {
                     if (Cmp[i])
                       *Dst++ = Src[i];
                   }),
