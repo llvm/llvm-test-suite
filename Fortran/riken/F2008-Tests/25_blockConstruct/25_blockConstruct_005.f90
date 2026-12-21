@@ -11,14 +11,14 @@
 integer function func1(n, m, a)
     integer, intent(in) :: n, m
     real :: a(:)
-    real, save :: b(4)
+    real, save :: b(4) = 0.0
 
     print "(a, *(f6.2))", "b(out) :before =", b
     b = a(1:4)
 
     block
         integer :: i
-        real, save :: c(8)
+        real, save :: c(8) = 0.0
         print "(a, *(f6.2))", "c(in) :before =", c
         do i = n, m
             c(i) = 2.5 * i

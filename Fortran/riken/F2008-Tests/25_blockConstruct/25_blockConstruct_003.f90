@@ -12,7 +12,7 @@ integer function func1(l, n, m, a)
     real, intent(in) :: l
     integer, intent(in) :: n, m
     real :: a(:)
-    real, save :: b(4)
+    real, save :: b(4) = 0.0
 
     print "(a, *(f6.2))", "b(out) :before =", b
     b = a(1:4)

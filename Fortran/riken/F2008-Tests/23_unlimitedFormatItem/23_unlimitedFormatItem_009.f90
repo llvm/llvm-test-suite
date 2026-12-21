@@ -15,7 +15,7 @@ program main
     ! B-1
     ! C-2
     ! ====================
-     write(*, 100), x, rarray
+     write(*, 100) x, rarray
 
 100 format('x = ', (f10.2), / *(1p f12.4, :, " /"))
 

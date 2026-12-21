@@ -99,7 +99,11 @@ tracked as an llvm-project issue rather than just noted here:
 - `28_bessel_001.f90`: link fails with undefined symbols `_j0f`/`_j1f`/
   `_jnf`/`_y0f`. flang's `BESSEL_*` runtime for `REAL(4)` arguments calls the
   single-precision (`*f`-suffixed) libm entry points, which exist in glibc
-  but not in macOS's libm/libSystem. Likely fine on Linux.
+  but not in macOS's libm/libSystem (see
+  [llvm/llvm-project#240694](https://github.com/llvm/llvm-project/issues/240694)).
+  Builds and matches on Linux x86_64 with real flang, so the exclusion in
+  `CMakeLists.txt` is now guarded by `if(APPLE)` instead of unconditional,
+  and this test builds automatically on non-Apple platforms.
 - `13_typeStatementForIntrinsicTypes_003.f90` / `28_constants_002.f90`: need
   `REAL(16)`/`REAL128`, which this flang build does not support on
   arm64 macOS. `28_selectedRealKind_001.f90` /
@@ -164,6 +168,33 @@ a case whose behavior the standard leaves unspecified, and fixed
 `FLANG:`/`GFORT:` lines in `28_bitProcesssing_c005/c006/c009.f90`. Its
 `07_longInt_002.f90` change only touched a `CHECK` line, which this
 integration had already stripped, so nothing needed to change here.
+
+### Other test-content fixes found in PR review
+- `25_blockConstruct_002/003/005/006.f90`: each has a `real, save`
+  array (`b`, and also `c` in `_005` / a shadowing inner `b` in `_006`)
+  that is printed (`"...:before ="`) before any assignment on the
+  procedure's/block's first entry, with no explicit initializer - the
+  same class of bug already fixed for `25_blockConstruct_001.f90` /
+  `25_blockConstruct_007.f90`. Unlike those two, the arrays here persist
+  across calls via `SAVE` and the *second*-call "before" print is
+  meaningful (it demonstrates the value survived from the first call),
+  so instead of deleting the prints, each array now has an explicit
+  `= 0.0` initializer; this keeps the existing `.reference_output`
+  files unchanged (their first-call "before" line was already all
+  zeros) while making that value well-defined instead of an
+  uninitialized-memory read.
+- `38_semicolonAtLineStart_001.f90`: a line consisting of just `;` (or
+  starting with it) is only a legal continuation line, not a freestanding
+  one, per Interpretation F08/0127 (F2008 Corrigendum 4) - flang warns
+  about this under `-pedantic`. Added a trailing `&` to the preceding
+  line in both cases so the `;` lines are proper continuations; output
+  is unchanged and the `-pedantic` warning is gone.
+- `23_unlimitedFormatItem_007/009.f90` and `29_saveModData_002.f90`: the
+  `WRITE` statements had an extra comma between the parenthesized
+  io-control-spec-list and the output-item-list (e.g.
+  `write(*, 100), x, rarray`), which isn't standard syntax - WRITE,
+  unlike `PRINT`, doesn't take a comma there. Removed it; output is
+  unchanged.
 
 ### Structural gaps (not compiler-specific)
 - `24_recursiveInputOutput_001/002.f90`: reference a fixture file

@@ -38,12 +38,12 @@ program main
   com2 = 2.0
 
   b = func1(a)
-  write (*, '(3f6.2)'), com1, com2, b
+  write (*, '(3f6.2)') com1, com2, b
 
   b = func1(a)
-  write (*, '(3f6.2)'), com1, com2, b
+  write (*, '(3f6.2)') com1, com2, b
 
   b = func1(a)
-  write (*, '(3f6.2)'), com1, com2, b
+  write (*, '(3f6.2)') com1, com2, b
 
 end program main

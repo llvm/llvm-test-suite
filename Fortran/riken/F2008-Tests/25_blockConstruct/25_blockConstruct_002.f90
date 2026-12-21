@@ -28,7 +28,7 @@ contains
         real, intent(in) :: l
         integer, intent(in) :: n, m
         real :: a(:)
-        real, save :: b(8)
+        real, save :: b(8) = 0.0
 
         print "(a, *(f6.2))", "b(out) :before =", b
         b(n:m) = a(n:m)
