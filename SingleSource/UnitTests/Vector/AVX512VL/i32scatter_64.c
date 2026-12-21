@@ -58,7 +58,7 @@ void do_mm_mask_i32scatter_epi64() {
   for (i = 0; i < NUM; i += 2) {
 
     // Only 2 low int32 elements are going to be used.
-    __m128i ind = _mm_loadu_si128((const __m128i *)(g_index + i));
+    __m128i ind = _mm_loadl_epi64((const __m128i *)(g_index + i));
 
     __m128i val = _mm_set_epi64x(i + 1, i);
     _mm_mask_i32scatter_epi64(dst128_i, mask128[i / 2], ind, val, SCALE);
@@ -70,7 +70,7 @@ void do_mm_mask_i32scatter_pd() {
   for (i = 0; i < NUM; i += 2) {
 
     // Only 2 low int32 elements are going to be used.
-    __m128i ind = _mm_loadu_si128((const __m128i *)(g_index + i));
+    __m128i ind = _mm_loadl_epi64((const __m128i *)(g_index + i));
 
     __m128d val = _mm_set_pd(i + 1, i);
     _mm_mask_i32scatter_pd(dst128_f, mask128[i / 2], ind, val, SCALE);

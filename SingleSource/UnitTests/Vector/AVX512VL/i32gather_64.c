@@ -49,7 +49,7 @@ void do_mm_mmask_i32gather_epi64() {
   for (i = 0; i < NUM; i += 2) {
 
     // Only the low 2 int32 elements should be used.
-    __m128i ind = _mm_loadu_si128((const __m128i *)(g_index + i));
+    __m128i ind = _mm_loadl_epi64((const __m128i *)(g_index + i));
 
     __m128i old_dst = _mm_loadu_si128((__m128i const *)(dst_i + i));
     __m128i gtr =
@@ -63,7 +63,7 @@ void do_mm_mmask_i32gather_pd() {
   for (i = 0; i < NUM; i += 2) {
 
     // Only the low 2 int32 elements should be used.
-    __m128i ind = _mm_loadu_si128((const __m128i *)(g_index + i));
+    __m128i ind = _mm_loadl_epi64((const __m128i *)(g_index + i));
 
     __m128d old_dst = _mm_loadu_pd(dst_f + i);
     __m128d gtr =
