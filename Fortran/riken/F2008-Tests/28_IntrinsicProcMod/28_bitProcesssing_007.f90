@@ -27,7 +27,7 @@ program main
   ! ====================
   ! A-1 MASKL / B-3 int64 / C-1 positive / D-2 int32
   ! ====================
-  i64 = 60
+  i64 = 28
   print*, maskl(i64,int32)
   
   ! ====================

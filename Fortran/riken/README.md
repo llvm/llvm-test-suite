@@ -93,16 +93,16 @@ This has now been validated end-to-end against both gfortran and a real
 `flang` (Homebrew flang 22.1.8, arm64 macOS; re-run with Homebrew flang
 23.1.4 after incorporating RIKEN-RCCS/Fortran_tests PR #3; re-verified
 2026-12-17 against both a from-source git-main build, commit `83144b1`,
-and Homebrew flang 23.1.7): 178 of the 194
+and Homebrew flang 23.1.7): 179 of the 194
 `_NNN` sources build, run, and produce stable output matching their
-`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 16 are excluded (see the
+`.reference_output` with `CMAKE_Fortran_COMPILER=flang`. The remaining 15 are excluded (see the
 `list(REMOVE_ITEM ...)` / `if(NOT RIKEN_HAS_REAL128)` lines with comments in
 the affected `CMakeLists.txt`), for the reasons below.
 
-### Confirmed real flang gaps (filed upstream, left disabled)
-These were re-tested directly against flang, not just inferred from
-gfortran, so they're real findings rather than open questions, and are
-tracked as llvm-project issues rather than just noted here:
+### Confirmed real flang gap (filed upstream, left disabled)
+This was re-tested directly against flang, not just inferred from
+gfortran, so it's a real finding rather than an open question, and is
+tracked as an llvm-project issue rather than just noted here:
 - `11_dataStmtRelax_002.f90`: the `DATA` statement's implied-DO uses
   `sind(i*10.0)` in a subscript expression. That's a constant expression
   under F2008 5.4.7's relaxed DATA-statement rules (its only operands
@@ -125,24 +125,6 @@ tracked as llvm-project issues rather than just noted here:
   exercising the F2008 5.4.7 feature this test exists for. Filed
   upstream as
   [llvm/llvm-project#254734](https://github.com/llvm/llvm-project/issues/254734).
-- `28_bitProcesssing_007.f90`: `maskl(i64, int32)` passes `I=60`, which
-  is out of range for a 32-bit result (`I` must satisfy
-  `0 <= I <= BIT_SIZE(KIND)` per F2023 16.9.132 p3), so the standard
-  does not define the result. The printed value was first reported here
-  as "flang reads uninitialized memory" (it's stable within one
-  invocation context but changes depending on how/where the binary is
-  run - a plain shell, this CMake build tree, or lit's `timeit-target`
-  wrapper - e.g. `41328592`, `47275984`, `9297872`, ...), but
-  [a maintainer comment on the
-  issue](https://github.com/llvm/llvm-project/issues/253579#issuecomment-7838902503)
-  identified the real mechanism: flang lowers the out-of-range shift to
-  LLVM IR that LLVM treats as poison, rather than diagnosing the invalid
-  constant the way gfortran/ifx/nagfor do. That lack of a diagnostic is
-  a genuine flang gap and stays tracked as
-  [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579)
-  (left open as a larger diagnostics issue), but per that same comment
-  this test has been disabled here as the interim fix rather than left
-  enabled with a relaxed/pinned `.reference_output`.
 
 ### Platform-specific (not expected to reproduce on Linux)
 - `28_bessel_001.f90`: link fails with undefined symbols `_j0f`/`_j1f`/
@@ -203,6 +185,22 @@ tracked as llvm-project issues rather than just noted here:
   and run correctly on a from-source git-main flang build, Homebrew flang
   23.1.7, and gfortran. Re-enabled in `CMakeLists.txt`. Issue #253580 has
   been closed.
+- `28_bitProcesssing_007.f90`: filed as
+  [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579)
+  (see "Confirmed real flang gaps" history above - originally reported
+  as flang reading uninitialized memory, then corrected to flang
+  silently treating an out-of-range shift as poison instead of
+  diagnosing it). Separately from that diagnostic gap, the test itself
+  had a bug: its `maskl(i64, int32)` call reused `i64` from the
+  previous line's `maskl(i64, int64)` call (`i64 = 60`), which is valid
+  for a 64-bit result but out of range for the 32-bit result this line
+  asks for. Changed that one assignment to `i64 = 28` (in range, and
+  `MASKL(28, int32)` is still `-16` - the leftmost 28 of 32 bits set -
+  so `.reference_output` didn't need to change). Re-enabled in
+  `CMakeLists.txt`; verified stable across 30 runs (direct shell and
+  through lit's `timeit-target` wrapper, in both cases where `I=60`
+  had been unstable). flang's missing diagnostic for a genuinely
+  out-of-range constant is still real, so #253579 stays open for that.
 
 RIKEN-RCCS/Fortran_tests PR #3 showed that two entries this README used to
 list as "confirmed flang issues" were actually defects in the tests
