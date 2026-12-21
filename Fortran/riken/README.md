@@ -26,6 +26,24 @@ changes are carried over by hand when they are relevant here.
   [PR #3](https://github.com/RIKEN-RCCS/Fortran_tests/pull/3) (merge commit
   `3a97df2faa073d856d7ad20afafb2515e535d104`) have since been incorporated.
 
+Beyond that one-time import and the `! RUN:`/`! CHECK:` stripping
+described below, a handful of `_NNN` sources have local-only
+test-content edits not present in RIKEN-RCCS/Fortran_tests:
+- `25_blockConstruct_001.f90` / `_007.f90`: dropped a `print` of an
+  uninitialized local array before any assignment to it (an
+  undefined-behavior read whose printed value happened to match
+  `.reference_output` by luck); `.reference_output` updated to match.
+- `25_blockConstruct_011.f90` / `_012.f90`: gave each test its own
+  `data.bin`-equivalent filename instead of sharing one, since
+  `llvm_singlesource()` builds every target in a directory into the
+  same shared `CMAKE_CURRENT_BINARY_DIR` (also each test's `WORKDIR`),
+  so the two tests' original `open(..., file="data.bin", ...)` calls
+  raced under parallel `lit` runs.
+- `25_blockConstruct_002.f90` / `_003.f90` / `_005.f90` / `_006.f90` and
+  `35_genericResolution_005.f90`: see "Other test-content fixes found
+  in PR review" and "Previously reported as flang issues, now fixed as
+  test bugs" below.
+
 `_cNNN` sources are currently kept identical to the corresponding files in
 RIKEN-RCCS/Fortran_tests. `_NNN` sources have their `! RUN:`/`! CHECK:`
 lines removed (the expected output lives in `.reference_output` instead),
