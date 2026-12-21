@@ -146,16 +146,22 @@ tracked as llvm-project issues rather than just noted here:
   `CMakeLists.txt` is now guarded by `if(APPLE)` instead of unconditional,
   and this test builds automatically on non-Apple platforms.
 - `13_typeStatementForIntrinsicTypes_003.f90` / `28_constants_002.f90`: need
-  `REAL(16)`/`REAL128`, which this flang build does not support on
-  arm64 macOS. `28_selectedRealKind_001.f90` /
+  `REAL(16)`/`REAL128`, which the flang builds used on arm64 macOS do not
+  support. `28_selectedRealKind_001.f90` /
   `28_ieeeSelectedRealKind_001.f90` are in the same group: their
   `(33, 4931)` case returns `16` only when a quad-precision kind exists
-  (this flang returns `-3`); their `.reference_output` records the
-  quad-precision result (`16`, as in the original `CHECK` lines) and has not
-  been verified on such a platform yet. Gated behind the `RIKEN_HAS_REAL128` CMake cache variable
-  (probed once in `Fortran/riken/CMakeLists.txt` via
-  `CheckFortranSourceCompiles`), so they build automatically wherever the
-  configured compiler does support it.
+  (flang returns `-3` on arm64 macOS). All four are gated behind the
+  `RIKEN_HAS_REAL128` CMake cache variable (probed once in
+  `Fortran/riken/CMakeLists.txt` via `CheckFortranSourceCompiles`), so they
+  build automatically wherever the configured compiler does support it.
+  Verified 2026-12-21 on x86_64 Linux (Ubuntu 24.04) with flang 23.1.7
+  built from source (`llvmorg-23.1.7`, commit `6532c21`):
+  `RIKEN_HAS_REAL128` probes true, and all four build and match their
+  `.reference_output` under `llvm-lit`, including `16` for the
+  `(33, 4931)` case. Note that a from-source flang on x86_64 only enables
+  `REAL(16)` when configured with
+  `-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath`; without it, the four tests
+  are excluded there too.
 
 ### Previously reported as a flang issue, now fixed upstream
 - `28_constants_003.f90`: previously, referencing `iso_fortran_env`'s
