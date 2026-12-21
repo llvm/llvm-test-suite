@@ -314,10 +314,46 @@ coverage), this PR doesn't carry the `_cNNN` source files at all; they
 aren't just build-excluded the way some `_NNN` sources are. They're
 still available at commit `7acf3bb` of RIKEN-RCCS/Fortran_tests (with
 RIKEN-RCCS/Fortran_tests#3's fixes layered on top, per the Origin
-section above) whenever someone picks this up - a per-file flang/
-gfortran compile-result breakdown from that review is also worth
-starting from (see the PR's review comments) rather than redoing that
-analysis from scratch.
+section above) whenever someone picks this up.
+
+[A review comment on that
+PR](https://github.com/llvm/llvm-test-suite/pull/471#discussion_r4981415494)
+(eugeneepshteyn, 2026-12-18, flagged on GitHub as an AI-generated
+analysis - not independently verified here, so check the permalink
+before relying on any item) compiled all 221 `_cNNN` files with flang
+(commit `c7b30fbc`, x86_64 Linux) and `gfortran -std=f2008 -c` (13.3):
+flang rejected 188 and accepted 33. It sorted problem cases into:
+- Compiles and runs; keep as an execute test or drop:
+  `24_recursiveInputOutput_c001`, `28_bessel_c004`, `28_bessel_c005`,
+  `28_errorGamma_c005`, `28_errorGamma_c006`, `28_errorGamma_c011`,
+  `28_errorGamma_c012`, `28_executeCommandLine_c006`,
+  `28_ieeeSelectedRealKind_c004`, `28_selectedRealKind_c004`,
+  `28_trigHyperbolic_c009`.
+- Expects a runtime crash the standard doesn't require; drop:
+  `28_storageSize_c003` (cites F2023 16.9.200 p3),
+  `24_recursiveInputOutput_c002` (cites F2023 12.12 p2).
+- Conforming code (shouldn't be a negative test at all):
+  `22_g0EditDescriptor_c001` (cites F2023 12.6.3, 13.4 p9),
+  `16_allocShapeCopy_c007` (cites F2023 9.7.1.2 p8),
+  `28_norm_c006` (cites F2023 15.5.2.13).
+- Fails, but at the expected line for the wrong reason:
+  `25_blockConstruct_c004` (`IMPLICIT` after a declaration),
+  `25_blockConstruct_c009` (an unrelated bad bound hides the intended
+  `VALUE` error), `16_allocShapeCopy_c001` (`int64` used without
+  `use iso_fortran_env`).
+- Valid since Fortran 2018, fails only under an F2008-specific check:
+  `27_stopExt_c009`, `27_stopExt_c010` (non-constant stop codes).
+- Wrong filename in its own expected diagnostic:
+  `23_unlimitedFormatItem_c004` (its `FLANG:` line names `_c002`).
+- Only a warning, not a hard error - a "some diagnostic" helper would
+  need to match warning text at the expected line instead:
+  `04_contiguousAttribute_c001/c002/c003`, `14_typeBoundProc_c004`,
+  `25_blockConstruct_c005`, `25_blockConstruct_c007`, and
+  `23_unlimitedFormatItem_c004` again.
+
+That per-file breakdown (and any later comments on the same PR
+refining it) is worth starting from when this is picked up, rather
+than redoing the flang/gfortran sweep over all 221 files from scratch.
 
 Before designing a "compile is expected to fail" helper for the 221 `_cNNN`
 sources, it's worth looking at how `Fortran/gfortran` itself resolved the
