@@ -112,10 +112,18 @@ tracked as llvm-project issues rather than just noted here:
   `DATA` statement never assigns any element to `1` and the program
   prints nothing but blank lines. The previous `.reference_output` had
   simply pinned that wrong, blank output as if it were correct - the
-  test was "passing" without checking anything. Disabled rather than
-  rewritten to avoid `sind()` in the `DATA` statement, since doing that
-  would stop exercising the F2008 5.4.7 feature this test exists for.
-  Filed upstream as
+  test was "passing" without checking anything. This was specifically a
+  mistake in this integration, not in the original test: RIKEN-RCCS/
+  Fortran_tests' own `! CHECK:` lines for this file correctly expect 37
+  lines of a single `*` each (the real sine curve, matching gfortran),
+  so whoever captured this file's `.reference_output` when wiring it
+  into CMake must have done so by running the already-buggy flang
+  binary directly rather than translating those `! CHECK:` lines - the
+  same mistake the `27_stopExt_004.reference_output` note below warns
+  about, just for a different reason. Disabled rather than rewritten to
+  avoid `sind()` in the `DATA` statement, since doing that would stop
+  exercising the F2008 5.4.7 feature this test exists for. Filed
+  upstream as
   [llvm/llvm-project#254734](https://github.com/llvm/llvm-project/issues/254734).
 - `28_bitProcesssing_007.f90`: `maskl(i64, int32)` passes `I=60`, which
   is out of range for a 32-bit result (`I` must satisfy
