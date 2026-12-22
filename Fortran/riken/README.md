@@ -173,9 +173,13 @@ tracked as an llvm-project issue rather than just noted here:
   single-precision (`*f`-suffixed) libm entry points, which exist in glibc
   but not in macOS's libm/libSystem (see
   [llvm/llvm-project#240694](https://github.com/llvm/llvm-project/issues/240694)).
-  Builds and matches on Linux x86_64 with real flang, so the exclusion in
-  `CMakeLists.txt` is now guarded by `if(APPLE)` instead of unconditional,
-  and this test builds automatically on non-Apple platforms.
+  The exclusion in `CMakeLists.txt` is guarded by `if(APPLE)`, so this
+  test builds automatically on non-Apple platforms. Verified 2026-12-22
+  on x86_64 Linux (Ubuntu 24.04) with flang 23.1.7 built from source
+  (`llvmorg-23.1.7`, commit `6532c21`): it links (against glibc's
+  `jnf`/`y0f`), and its output under `llvm-lit` matches the test's
+  original `CHECK` lines; that captured output is now its
+  `.reference_output`.
 - `13_typeStatementForIntrinsicTypes_003.f90` / `28_constants_002.f90`: need
   `REAL(16)`/`REAL128`, which the flang builds used on arm64 macOS do not
   support. `28_selectedRealKind_001.f90` /

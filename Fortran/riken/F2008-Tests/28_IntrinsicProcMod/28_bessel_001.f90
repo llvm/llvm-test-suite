@@ -52,11 +52,3 @@ program main
   ! ====================
   write(*,'(F19.16,F20.16)') bessel_yn(i4,i8,r8)
 end program main
-
-! CHECK:      0.76520
-! CHECK-NEXT:  0.0
-! CHECK-NEXT:  0.1621632
-! CHECK-NEXT:  -0.6211363797488479
-! CHECK-NEXT:  0.6711327442643628
-! CHECK-NEXT:  -0.44005057 0.1149035
-! CHECK-NEXT:  -0.6211363797488479 -1.2633108028086102
