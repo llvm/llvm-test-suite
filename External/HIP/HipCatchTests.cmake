@@ -465,6 +465,39 @@ function(create_device_allocation_code_objects TEST_TARGET TEST_DIR VARIANT_SUFF
   add_dependencies(${TEST_TARGET} ${TEST_TARGET}-code-objects)
 endfunction()
 
+# The RTC tests open inputs and spawn a helper by relative name. Keep these
+# and the linker's temporary bitcode file separate for each ROCm variant.
+function(configure_rtc_test TEST_TARGET SOURCE TEST_DIR VARIANT_SUFFIX ROCM_PATH)
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/catch_tests/rtc-${VARIANT_SUFFIX}")
+  if(SOURCE STREQUAL "hiprtcComplrOptnTesting.cc")
+    target_sources(${TEST_TARGET} PRIVATE
+      "${TEST_DIR}/RtcFunctions.cpp" "${TEST_DIR}/RtcUtility.cpp")
+    target_include_directories(${TEST_TARGET} PRIVATE
+      "${HIP_CATCH_TESTS_DIR}/external/picojson")
+    configure_file("${TEST_DIR}/RtcConfig.json" "${_dir}/RtcConfig.json" COPYONLY)
+    configure_file("${TEST_DIR}/headers/RtcFact.h" "${_dir}/headers/RtcFact.h" COPYONLY)
+  elseif(SOURCE STREQUAL "includepath.cc")
+    foreach(_file saxpy.h headers/test_header1.h headers/test_header2.h)
+      configure_file("${TEST_DIR}/${_file}" "${_dir}/${_file}" COPYONLY)
+    endforeach()
+  elseif(SOURCE STREQUAL "hipRtcPtrdiff_t.cc")
+    # SpawnProc expects the unsuffixed name in its working directory.
+    set(_child "ChkPtrdiff_t_Exe-${VARIANT_SUFFIX}")
+    add_executable(${_child} EXCLUDE_FROM_ALL "${TEST_DIR}/ChkPtrdiff_t_Exe.cc")
+    set_target_properties(${_child} PROPERTIES
+      OUTPUT_NAME ChkPtrdiff_t_Exe RUNTIME_OUTPUT_DIRECTORY "${_dir}"
+      CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    if(TARGET build-timeit)
+      add_dependencies(${_child} build-timeit)
+    endif()
+    target_compile_options(${_child} PRIVATE ${VariantCPPFLAGS} -x hip)
+    target_include_directories(${_child} PRIVATE "${ROCM_PATH}/include")
+    target_link_options(${_child} PRIVATE "$<TARGET_PROPERTY:${TEST_TARGET},LINK_OPTIONS>")
+    target_link_libraries(${_child} PRIVATE ${VariantLibs} "${ROCM_PATH}/lib/libhiprtc.so")
+    add_dependencies(${TEST_TARGET} ${_child})
+  endif()
+endfunction()
+
 # Some HIP headers declare integral __half assignment as device-only. Probe
 # this prerequisite before registering its host/device regression test. Compile
 # a static library so the check needs neither a GPU nor HIP runtime linking.
@@ -654,6 +687,10 @@ macro(create_catch_test_executable TEST_NAME TEST_SOURCES TEST_DIR CATEGORY SUBD
     create_device_allocation_code_objects("${_test_exe}" "${TEST_DIR}" "${VARIANT_SUFFIX}" "${ROCM_PATH}")
     # hipModuleLoad uses the bare filenames from defs.h.
     llvm_test_run(WORKDIR "%S/catch_tests/deviceAllocation-${VARIANT_SUFFIX}"
+                  EXECUTABLE "../${_test_exe}" "--reporter" "console" ${_exclude_args})
+  elseif("${CATEGORY}" STREQUAL "unit" AND "${SUBDIR}" STREQUAL "rtc")
+    configure_rtc_test("${_test_exe}" "${TEST_SOURCES}" "${TEST_DIR}" "${VARIANT_SUFFIX}" "${ROCM_PATH}")
+    llvm_test_run(WORKDIR "%S/catch_tests/rtc-${VARIANT_SUFFIX}"
                   EXECUTABLE "../${_test_exe}" "--reporter" "console" ${_exclude_args})
   else()
     llvm_test_run(EXECUTABLE "./catch_tests/${_test_exe}" "--reporter" "console" ${_exclude_args})
