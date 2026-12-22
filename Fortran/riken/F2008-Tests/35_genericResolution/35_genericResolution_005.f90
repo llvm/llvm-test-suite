@@ -39,6 +39,3 @@ program main
     print *, 'func(i) :', func(i)
     print *, 'func(p_r) :', func(p_r)
 end program main
-
-! CHECK:  func(i) : 10
-! CHECK-NEXT:  func(p_r) : 6

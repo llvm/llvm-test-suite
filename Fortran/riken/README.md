@@ -52,6 +52,32 @@ excluded from the build (see Status below) have only their `! RUN:`
 lines removed; their `! CHECK:` lines are kept as the record of the
 expected output until they are wired up.
 
+**Whenever a source's enabled/excluded status changes, its `! CHECK:`
+lines have to change with it** - this was gotten wrong four times in
+this PR, two caught in review and two more found by then auditing
+every other source for the same mistake: `11_dataStmtRelax_002.f90`'s
+`! CHECK:` lines were left stripped after it got excluded (restored -
+excluded sources keep them); `28_bitProcesssing_007.f90`'s,
+`28_constants_003.f90`'s, and `35_genericResolution_005.f90`'s were
+left in place after each got re-enabled (removed - enabled sources
+don't keep them). Concretely:
+- Disabling a source (adding it to a `list(REMOVE_ITEM ...)`): restore
+  its `! CHECK:` lines (and delete its `.reference_output`, if it has
+  one) - don't just delete the `.reference_output` and leave the
+  source with neither.
+- Enabling a source (removing it from a `list(REMOVE_ITEM ...)`):
+  remove its `! CHECK:` lines (and add a `.reference_output`, if it
+  doesn't have one yet) - don't just add the `.reference_output` and
+  leave the old `! CHECK:` lines sitting below it.
+- Either way, grep the file for `! CHECK` after the change and check
+  the result matches which state you just put it in.
+
+(Separately, that audit also found `28_addModProc_002.f90` and
+`28_findloc_002.f90` still have a few `! CHECK=NEXT:` lines - note the
+`=` instead of `-`, so FileCheck never treated these as real
+directives even upstream. Harmless as plain comments either way, but
+worth cleaning up as a drive-by if anyone's editing those files.)
+
 `_cNNN` sources (negative/error tests - see Naming convention below)
 are not included in this PR at all; see "Error-case (`_cNNN`) tests:
 prior art and future plan" below for why, and for where to get them

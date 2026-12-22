@@ -33,5 +33,3 @@ program main
   end if
 
 end program main
-
-! CHECK:  character_kinds: OK
