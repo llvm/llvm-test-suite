@@ -73,10 +73,14 @@ don't keep them). Concretely:
   the result matches which state you just put it in.
 
 (Separately, that audit also found `28_addModProc_002.f90` and
-`28_findloc_002.f90` still have a few `! CHECK=NEXT:` lines - note the
+`28_findloc_002.f90` still had a few `! CHECK=NEXT:` lines - note the
 `=` instead of `-`, so FileCheck never treated these as real
-directives even upstream. Harmless as plain comments either way, but
-worth cleaning up as a drive-by if anyone's editing those files.)
+directives even upstream, meaning those two tests were only ever
+checking their first printed line there and silently skipping the
+rest. Fixed the typo upstream (RIKEN-RCCS/Fortran_tests commit
+`d51faca`, verified with FileCheck against real flang output that all
+lines are now actually matched) and removed the leftover lines here,
+same as the other now-enabled sources above.)
 
 `_cNNN` sources (negative/error tests - see Naming convention below)
 are not included in this PR at all; see "Error-case (`_cNNN`) tests:

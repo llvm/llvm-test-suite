@@ -17,5 +17,3 @@ program main
   print*, c_sizeof(b)
   
 end program
-
-! CHECK=NEXT: 20

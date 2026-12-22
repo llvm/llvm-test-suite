@@ -31,6 +31,3 @@ program main
   write(*,'(A,4(I4,1X))') "position(back:true) :", pos
 
 end program
-
-! CHECK=NEXT: position(back:false):   0    0    1    1
-! CHECK=NEXT: position(back:true) :   0    0    1    3
