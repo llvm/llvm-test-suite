@@ -104,10 +104,13 @@ This was re-tested directly against flang, not just inferred from
 gfortran, so it's a real finding rather than an open question, and is
 tracked as an llvm-project issue rather than just noted here:
 - `11_dataStmtRelax_002.f90`: the `DATA` statement's implied-DO uses
-  `sind(i*10.0)` in a subscript expression. That's a constant expression
-  under F2008 5.4.7's relaxed DATA-statement rules (its only operands
-  are the implied-DO index and a literal), and gfortran constant-folds
-  it correctly, producing a 37-row ASCII sine curve. flang instead
+  `sind(i*10.0)` in a subscript expression, which should be a constant
+  expression under F2008 5.4.7's relaxed DATA-statement rules (its only
+  operands are the implied-DO index and a literal) - `SIND` itself is a
+  standard intrinsic only as of Fortran 2023 (see `COSD`, F2023
+  C879/10.1.12 p1 item 7), but gfortran still constant-folds it
+  correctly, producing a 37-row ASCII sine curve, so flang's behavior
+  below isn't really about `SIND`'s standard status. flang instead
   silently no-ops that part of the implied-DO with no diagnostic, so the
   `DATA` statement never assigns any element to `1` and the program
   prints nothing but blank lines. The previous `.reference_output` had
@@ -120,11 +123,19 @@ tracked as an llvm-project issue rather than just noted here:
   into CMake must have done so by running the already-buggy flang
   binary directly rather than translating those `! CHECK:` lines - the
   same mistake the `27_stopExt_004.reference_output` note below warns
-  about, just for a different reason. Disabled rather than rewritten to
-  avoid `sind()` in the `DATA` statement, since doing that would stop
-  exercising the F2008 5.4.7 feature this test exists for. Filed
-  upstream as
-  [llvm/llvm-project#254734](https://github.com/llvm/llvm-project/issues/254734).
+  about, just for a different reason. Those `! CHECK:` lines have since
+  been restored in the source (matching the "excluded `_NNN` sources
+  keep their `! CHECK:` lines" convention in the Naming convention
+  section above). Disabled rather than rewritten to avoid `sind()` in
+  the `DATA` statement, since doing that would stop exercising the
+  F2008 5.4.7 feature this test exists for. This turned out to be one
+  case of a more general flang bug - `AccumulateDataInitializations`
+  returns early on the first `DATA` object/bound it can't fold, instead
+  of diagnosing it - filed upstream as
+  [llvm/llvm-project#254250](https://github.com/llvm/llvm-project/issues/254250);
+  our narrower report,
+  [llvm/llvm-project#254734](https://github.com/llvm/llvm-project/issues/254734),
+  was closed as a duplicate of it.
 
 ### Platform-specific (not expected to reproduce on Linux)
 - `28_bessel_001.f90`: link fails with undefined symbols `_j0f`/`_j1f`/
@@ -187,16 +198,19 @@ tracked as an llvm-project issue rather than just noted here:
   been closed.
 - `28_bitProcesssing_007.f90`: filed as
   [llvm/llvm-project#253579](https://github.com/llvm/llvm-project/issues/253579)
-  (see "Confirmed real flang gaps" history above - originally reported
-  as flang reading uninitialized memory, then corrected to flang
-  silently treating an out-of-range shift as poison instead of
-  diagnosing it). Separately from that diagnostic gap, the test itself
-  had a bug: its `maskl(i64, int32)` call reused `i64` from the
-  previous line's `maskl(i64, int64)` call (`i64 = 60`), which is valid
-  for a 64-bit result but out of range for the 32-bit result this line
-  asks for. Changed that one assignment to `i64 = 28` (in range, and
-  `MASKL(28, int32)` is still `-16` - the leftmost 28 of 32 bits set -
-  so `.reference_output` didn't need to change). Re-enabled in
+  - originally reported here as flang reading uninitialized memory,
+  then corrected to flang silently treating an out-of-range shift as
+  poison instead of diagnosing it (see the commit history of this
+  README for that correction; this section no longer covers it, since
+  it's the only entry left here now). Separately from that diagnostic
+  gap, the test itself had a bug: its `maskl(i64, int32)` call reused
+  `i64` from the previous line's `maskl(i64, int64)` call (`i64 = 60`),
+  which is valid for a 64-bit result but out of range for the 32-bit
+  result this line asks for. Changed that one assignment to `i64 = 28`
+  (in range; `MASKL(28, int32)` is still `-16` - the leftmost 28 of 32
+  bits set - so the expected value is unchanged, though
+  `.reference_output` itself is new in this revision, since this test
+  was previously excluded and had none). Re-enabled in
   `CMakeLists.txt`; verified stable across 30 runs (direct shell and
   through lit's `timeit-target` wrapper, in both cases where `I=60`
   had been unstable). flang's missing diagnostic for a genuinely

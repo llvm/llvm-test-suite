@@ -36,9 +36,3 @@ program main
   print*, maskr(0)
 
 end program main
-
-! CHECK:      -536870912
-! CHECK-NEXT: -4194304
-! CHECK-NEXT: -16
-! CHECK-NEXT: -16
-! CHECK-NEXT: 0
