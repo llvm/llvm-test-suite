@@ -184,7 +184,16 @@ tracked as an llvm-project issue rather than just noted here:
   (`llvmorg-23.1.7`, commit `6532c21`): it links (against glibc's
   `jnf`/`y0f`), and its output under `llvm-lit` matches the test's
   original `CHECK` lines; that captured output is now its
-  `.reference_output`.
+  `.reference_output`. This test prints `BESSEL_*` results to 16
+  decimal places, and the last digit of some values can differ by one
+  ulp across compilers/architectures (observed between flang on x86_64
+  and gfortran on aarch64 Linux); `28_IntrinsicProcMod/CMakeLists.txt`
+  now sets `FP_TOLERANCE 1.0e-15` directory-wide before calling
+  `llvm_singlesource()` (same mechanism already used in
+  `Fortran/UnitTests/fcvs21_f95` and `Fortran/SNAP`) so `fpcmp` applies
+  a tight relative tolerance there instead of an exact diff; verified
+  this doesn't mask anything - all other tests in the directory still
+  match their `.reference_output` exactly.
 - `13_typeStatementForIntrinsicTypes_003.f90` / `28_constants_002.f90`: need
   `REAL(16)`/`REAL128`, which the flang builds used on arm64 macOS do not
   support. `28_selectedRealKind_001.f90` /

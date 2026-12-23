@@ -22,6 +22,13 @@ endif()
 
 if(_sources)
   set(Source ${_sources})
+  # 28_bessel_001.f90 prints BESSEL_* results to 16 decimal places; the
+  # last digit can differ by one ulp across compilers/architectures
+  # (e.g. observed between flang on x86_64 and gfortran on aarch64
+  # Linux). Apply a tight relative tolerance directory-wide via fpcmp
+  # rather than an exact diff, matching the pattern already used in
+  # Fortran/UnitTests/fcvs21_f95 and Fortran/SNAP.
+  set(FP_TOLERANCE 1.0e-15)
   llvm_singlesource()
 
   # Several riken test files reuse the same module name as a sibling
