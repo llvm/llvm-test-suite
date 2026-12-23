@@ -135,12 +135,17 @@ gfortran, so it's a real finding rather than an open question, and is
 tracked as an llvm-project issue rather than just noted here:
 - `11_dataStmtRelax_002.f90`: the `DATA` statement's implied-DO uses
   `sind(i*10.0)` in a subscript expression, which should be a constant
-  expression under F2008 5.4.7's relaxed DATA-statement rules (its only
-  operands are the implied-DO index and a literal) - `SIND` itself is a
-  standard intrinsic only as of Fortran 2023 (see `COSD`, F2023
-  C879/10.1.12 p1 item 7), but gfortran still constant-folds it
-  correctly, producing a 37-row ASCII sine curve, so flang's behavior
-  below isn't really about `SIND`'s standard status. flang instead
+  expression under F2008 5.4.7's relaxed DATA-statement rules -
+  specifically C885 (R844) in F2023's wording, which requires any
+  subscript of a `data-i-do-object` to be a constant expression
+  (verified directly against the ISO/IEC 1539-1:2023 draft, WD 1539-1
+  J3/24-007, p.123; C879/R842 is a different, non-implied-DO constraint
+  and doesn't apply here). `SIND` itself is a standard intrinsic only
+  as of Fortran 2023 (listed in the Introduction's "Intrinsic
+  procedures" summary of new features; defined in clause 16.9.191), but
+  gfortran still constant-folds it correctly, producing a 37-row ASCII
+  sine curve, so flang's behavior below isn't really about `SIND`'s
+  standard status. flang instead
   silently no-ops that part of the implied-DO with no diagnostic, so the
   `DATA` statement never assigns any element to `1` and the program
   prints nothing but blank lines. The previous `.reference_output` had
