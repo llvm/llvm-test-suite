@@ -1,4 +1,46 @@
-# Auto-generated: one add_subdirectory() per riken F2008 test directory.
+# Auto-generated: one add_subdirectory() per riken F2008 test directory,
+# plus the riken_add_f2008_tests() helper most of them call below
+# instead of repeating the same handful of lines around
+# llvm_singlesource() - see Fortran/riken/README.md.
+#
+# `_cNNN` (negative/error-case) sources aren't included in this PR at
+# all (see README.md's "Error-case (`_cNNN`) tests" section), but this
+# still defensively filters out any `_cNNN.f90`-pattern file name in
+# case some reappear later.
+function(riken_add_f2008_tests)
+  cmake_parse_arguments(RIKEN "" "" "EXCLUDE" ${ARGN})
+
+  file(GLOB _sources *.f90)
+  list(FILTER _sources EXCLUDE REGEX "_c[0-9]+\\.f90$")
+  foreach(_excl ${RIKEN_EXCLUDE})
+    list(REMOVE_ITEM _sources ${CMAKE_CURRENT_SOURCE_DIR}/${_excl})
+  endforeach()
+
+  if(NOT _sources)
+    return()
+  endif()
+
+  set(Source ${_sources})
+  llvm_singlesource()
+
+  # Several riken test files reuse the same module name as a sibling
+  # test in this directory (e.g. `module m`). llvm_singlesource() builds
+  # every source in this directory's shared CMAKE_CURRENT_BINARY_DIR, so
+  # without this, parallel builds race on the same .mod file. Give each
+  # target its own module directory, mirroring gfortran_make_working_dir()
+  # in Fortran/gfortran/CMakeLists.txt.
+  foreach(_src ${_sources})
+    get_filename_component(_name ${_src} NAME_WE)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_name}.mod_dir)
+    set_target_properties(${_name} PROPERTIES
+      Fortran_MODULE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_name}.mod_dir)
+  endforeach()
+
+  file(COPY lit.local.cfg DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+
+  set(_sources ${_sources} PARENT_SCOPE)
+endfunction()
+
 add_subdirectory(01_submodule)
 add_subdirectory(03_doConcurrent)
 add_subdirectory(04_contiguousAttribute)
