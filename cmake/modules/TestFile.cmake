@@ -113,7 +113,32 @@ function(llvm_add_test testfile executable)
   set(TESTSCRIPT "" PARENT_SCOPE)
 endfunction()
 
+# Sets `var` to the .test file of an executable target. This is the single place
+# that decides where a target's test lives.
+function(llvm_test_file_for_target var target)
+  set(${var} $<TARGET_FILE:${target}>.test PARENT_SCOPE)
+endfunction()
+
+# Write the path-list files that litsupport/modules/compiletime.py reads at lit
+# run time.
+function(llvm_test_write_time_lists target)
+  if(NOT TEST_SUITE_COLLECT_COMPILE_TIME OR NOT TEST_SUITE_COMPILE_TIME_LISTS)
+    return()
+  endif()
+  llvm_test_file_for_target(testfile ${target})
+  file(GENERATE
+    OUTPUT "${testfile}.o.time.list"
+    CONTENT "$<$<BOOL:$<TARGET_OBJECTS:${target}>>:$<JOIN:$<TARGET_OBJECTS:${target}>,.time\n>.time\n>"
+  )
+  file(GENERATE
+    OUTPUT "${testfile}.link.time.list"
+    CONTENT "$<TARGET_FILE:${target}>.link.time\n"
+  )
+endfunction()
+
 function(llvm_add_test_for_target target)
-  llvm_add_test($<TARGET_FILE:${target}>.test %S/$<TARGET_FILE_NAME:${target}>)
+  llvm_test_file_for_target(testfile ${target})
+  llvm_add_test(${testfile} %S/$<TARGET_FILE_NAME:${target}>)
+  llvm_test_write_time_lists(${target})
   set(TESTSCRIPT "" PARENT_SCOPE)
 endfunction()
