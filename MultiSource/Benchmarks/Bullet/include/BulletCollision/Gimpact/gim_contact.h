@@ -43,12 +43,14 @@ Configuration var for applying interpolation of  contact normals
 #define NORMAL_CONTACT_AVERAGE 1
 #define CONTACT_DIFF_EPSILON 0.00001f
 
+// This bundled copy uses a distinct type for the legacy GIMPACT contact.
+// Bullet's btContactProcessing.h defines GIM_CONTACT with signed features.
 /// Structure for collision results
 ///Functions for managing and sorting contacts resulting from a collision query.
 ///Contact lists must be create by calling \ref GIM_CREATE_CONTACT_LIST
 ///After querys, contact lists must be destroy by calling \ref GIM_DYNARRAY_DESTROY
 ///Contacts can be merge for avoid duplicate results by calling \ref gim_merge_contacts
-class GIM_CONTACT
+class GIM_CONTACT_DATA
 {
 public:
     btVector3 m_point;
@@ -58,11 +60,11 @@ public:
     GUINT m_feature1;//Face number
     GUINT m_feature2;//Face number
 public:
-    GIM_CONTACT()
+    GIM_CONTACT_DATA()
     {
     }
 
-    GIM_CONTACT(const GIM_CONTACT & contact):
+    GIM_CONTACT_DATA(const GIM_CONTACT_DATA & contact):
 				m_point(contact.m_point),
 				m_normal(contact.m_normal),
 				m_depth(contact.m_depth),
@@ -76,7 +78,7 @@ public:
     	m_feature2 = contact.m_feature2;
     }
 
-    GIM_CONTACT(const btVector3 &point,const btVector3 & normal,
+    GIM_CONTACT_DATA(const btVector3 &point,const btVector3 & normal,
     	 			GREAL depth, GUINT feature1, GUINT feature2):
 				m_point(point),
 				m_normal(normal),
@@ -122,10 +124,10 @@ public:
 };
 
 
-class gim_contact_array:public gim_array<GIM_CONTACT>
+class gim_contact_array:public gim_array<GIM_CONTACT_DATA>
 {
 public:
-	gim_contact_array():gim_array<GIM_CONTACT>(64)
+	gim_contact_array():gim_array<GIM_CONTACT_DATA>(64)
 	{
 	}
 
@@ -133,7 +135,7 @@ public:
     	 			GREAL depth, GUINT feature1, GUINT feature2)
 	{
 		push_back_mem();
-		GIM_CONTACT & newele = back();
+		GIM_CONTACT_DATA & newele = back();
 		newele.m_point = point;
 		newele.m_normal = normal;
 		newele.m_depth = depth;
@@ -148,7 +150,7 @@ public:
 		for(GUINT i = 0;i<tricontact.m_point_count ;i++ )
 		{
 			push_back_mem();
-			GIM_CONTACT & newele = back();
+			GIM_CONTACT_DATA & newele = back();
 			newele.m_point = tricontact.m_points[i];
 			newele.m_normal = tricontact.m_separating_normal;
 			newele.m_depth = tricontact.m_penetration_depth;

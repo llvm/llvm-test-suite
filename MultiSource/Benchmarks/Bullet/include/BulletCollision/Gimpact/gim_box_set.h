@@ -41,21 +41,23 @@ email: projectileman@yahoo.com
 
 
 
+// This bundled copy uses a distinct type for the legacy GIMPACT pair.
+// Bullet's btGImpactBvh.h defines GIM_PAIR with signed indices.
 //! Overlapping pair
-struct GIM_PAIR
+struct GIM_PAIR_DATA
 {
     GUINT m_index1;
     GUINT m_index2;
-    GIM_PAIR()
+    GIM_PAIR_DATA()
     {}
 
-    GIM_PAIR(const GIM_PAIR & p)
+    GIM_PAIR_DATA(const GIM_PAIR_DATA & p)
     {
     	m_index1 = p.m_index1;
     	m_index2 = p.m_index2;
 	}
 
-	GIM_PAIR(GUINT index1, GUINT index2)
+	GIM_PAIR_DATA(GUINT index1, GUINT index2)
     {
     	m_index1 = index1;
     	m_index2 = index2;
@@ -63,20 +65,20 @@ struct GIM_PAIR
 };
 
 //! A pairset array
-class gim_pair_set: public gim_array<GIM_PAIR>
+class gim_pair_set: public gim_array<GIM_PAIR_DATA>
 {
 public:
-	gim_pair_set():gim_array<GIM_PAIR>(32)
+	gim_pair_set():gim_array<GIM_PAIR_DATA>(32)
 	{
 	}
 	inline void push_pair(GUINT index1,GUINT index2)
 	{
-		push_back(GIM_PAIR(index1,index2));
+		push_back(GIM_PAIR_DATA(index1,index2));
 	}
 
 	inline void push_pair_inv(GUINT index1,GUINT index2)
 	{
-		push_back(GIM_PAIR(index2,index1));
+		push_back(GIM_PAIR_DATA(index2,index1));
 	}
 };
 
